@@ -1,0 +1,109 @@
+# Weekly catalog refresh for Pullfolio (replaces the old "card bots" job).
+# Rebuilds data/, links/ and details/ and pushes ONLY those folders to
+# kcglr/card-pages. App code (index.html, *.js, *.css, assets/) is never touched.
+# Needs the repo secret PAGES_TOKEN: a fine-grained PAT with
+# Contents: Read and write on kcglr/card-pages only.
+name: Weekly catalog refresh
+
+on:
+  schedule:
+    - cron: "0 2 * * 1"   # Mondays 02:00 UTC = 05:00 Istanbul
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and compare only, don't push"
+        type: boolean
+        default: false
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check out the live site
+        uses: actions/checkout@v4
+        with:
+          repository: kcglr/card-pages
+          token: ${{ secrets.PAGES_TOKEN }}
+          path: site
+          fetch-depth: 1
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Restore download caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            search/dist/data/_etags.json
+            search/dist/details/_etags.json
+          key: catalog-etags-${{ github.run_id }}
+          restore-keys: catalog-etags-
+
+      - name: Seed the build with the live catalog
+        run: |
+          mkdir -p search/dist/data search/dist/links search/dist/details
+          cp site/data/*.json search/dist/data/ 2>/dev/null || true
+          cp site/links/*.json search/dist/links/ 2>/dev/null || true
+          cp site/details/*.json search/dist/details/ 2>/dev/null || true
+          python -c "import json;print('live species:',json.load(open('site/data/index.json'))['counts'])"
+
+      - name: Build catalog (data/)
+        run: python search/build_index.py --out search/dist
+
+      - name: Build PriceCharting links
+        continue-on-error: true
+        run: python search/build_market_links.py --data search/dist/data --out search/dist/links
+
+      - name: Build Cardmarket links
+        continue-on-error: true
+        run: |
+          mkdir -p cache/cardmarket
+          curl -fsSL -o cache/cardmarket/tcgdex-source.zip https://codeload.github.com/tcgdex/cards-database/zip/refs/heads/master
+          python search/build_cardmarket_links.py --data search/dist/data --out search/dist/links
+
+      - name: Build card details
+        continue-on-error: true
+        run: python search/build_details.py --index search/dist/data/index.json --out search/dist/details
+
+      - name: Sanity check (refuse to publish a shrunken catalog)
+        run: |
+          python - <<'PY'
+          import json, sys
+          old = json.load(open("site/data/index.json"))["counts"]
+          new = json.load(open("search/dist/data/index.json"))["counts"]
+          print("old", old); print("new", new)
+          for k in ("species", "variants"):
+              if new[k] < old[k] * 0.95:
+                  sys.exit(f"{k} dropped from {old[k]} to {new[k]}; not publishing")
+          PY
+
+      - name: Copy data, links and details into the site
+        run: |
+          find search/dist/data -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} site/data/ \;
+          cp search/dist/links/*.json site/links/
+          find search/dist/details -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} site/details/ \;
+          cd site
+          git add data links details
+          git status --short | tail -n 5
+          echo "changed files: $(git diff --cached --name-only | wc -l)"
+
+      - name: Commit and push
+        if: ${{ !inputs.dry_run }}
+        working-directory: site
+        run: |
+          if git diff --cached --quiet; then echo "No catalog changes"; exit 0; fi
+          git -c user.name="Pullfolio catalog" -c user.email="kcglr@users.noreply.github.com" \
+            commit -qm "Weekly catalog refresh"
+          git push origin HEAD:main
