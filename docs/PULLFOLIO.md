@@ -297,6 +297,31 @@ downloaded once from its own domain and kept at 64×64:
 They are used only to name the site each tile links to. The build
 (`build_index.py copy_app`) and `publish.sh` copy the logos and `details/`.
 
+### Card backs
+
+While a scan loads, its pocket shows the back printed on that card
+(`cardBack()` in `app.js`, the `back-*` classes in `theme.css`):
+
+- **English cards:** the English back.
+- **Japanese cards from before Pokémon VS (19 July 2001):** the original
+  "Pocket Monsters Card Game" back.
+- **Later Japanese cards, and Chinese cards:** the current Japanese back. No
+  Simplified Chinese back image was found, so Chinese cards borrow this one.
+
+Until an image arrives, the drawn blue-and-gold back stays underneath. The
+images live in `search/assets/backs/` as small WebP files, made from
+Bulbagarden Archives scans:
+
+| File | Source |
+| --- | --- |
+| `en.webp` | `https://archives.bulbagarden.net/media/upload/1/17/Cardback.jpg` |
+| `jp.webp` | `https://archives.bulbagarden.net/media/upload/2/2a/TCG_Card_Back_Japanese.jpg` |
+| `jp-old.webp` | `https://archives.bulbagarden.net/media/upload/1/11/JPCardback.jpg` |
+
+They are The Pokémon Company's card art, used, like the card scans, only to
+show the cards themselves. `build_index.py copy_app`, `publish.sh` and
+`local_server.py` include them.
+
 ## Scheduled publisher follow-up
 
 On 2026-11-16, the existing scheduled `update live card search` job (commit

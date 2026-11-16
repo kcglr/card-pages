@@ -19,6 +19,8 @@ mkdir -p assets
 cp "$DIST/assets/pokemon-hero.webp" "$DIST/assets/pokeball.svg" "$DIST/assets/pullfolio-logo.webp" "$DIST/assets/pullfolio-logo.svg" "$DIST/assets/pullfolio-mark.svg" "$DIST/assets/pullfolio-icon.svg" "$DIST/assets/binder-charcoal.webp" "$DIST/assets/binder-page.webp" assets/
 mkdir -p assets/markets
 cp "$DIST/assets/markets/"*.png assets/markets/
+mkdir -p assets/backs
+cp "$DIST/assets/backs/"*.webp assets/backs/
 cp "$DIST/.nojekyll" . 2>/dev/null || touch .nojekyll
 rm -rf data
 mkdir -p data
@@ -33,7 +35,7 @@ if [ -f "$DIST/THIRD_PARTY_NOTICES.txt" ]; then cp "$DIST/THIRD_PARTY_NOTICES.tx
 git add index.html app.js market-links.js cardmarket-resolver.js styles.css card-tilt.js card-tilt.css binder.js i18n.js .nojekyll data
 git add theme.css assets/pokemon-hero.webp assets/pokeball.svg assets/pullfolio-logo.webp assets/pullfolio-logo.svg assets/pullfolio-mark.svg assets/pullfolio-icon.svg assets/binder-charcoal.webp assets/binder-page.webp
 if [ -d links ]; then git add links; fi
-git add assets/markets
+git add assets/markets assets/backs
 if [ -d details ]; then git add details; fi
 if [ -f THIRD_PARTY_NOTICES.txt ]; then git add THIRD_PARTY_NOTICES.txt; fi
 git -c user.name="card bots" -c user.email="bots@users.noreply.github.com" commit -qm "update live card search" || {

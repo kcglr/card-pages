@@ -1,0 +1,791 @@
+# My collection: plan
+
+Status: **plan only** (written 2026-11-16). Nothing here is built yet. The
+open decisions are at the end, each with a recommendation.
+
+"My binder" is a binder of the cards you own. You add a card from the
+pulled-out card page or straight from a pocket, with how many you have, their
+condition or grade, the printing, what you paid and when. The binder shows
+their value from the TCGplayer prices the site already fetches, plus what you
+paid, your gain or loss, how the value has changed over time, breakdowns by
+set, language and Pokémon, the biggest movers, and the cards that have no
+price.
+
+Short version of the recommendation:
+- Keep the collection in the browser (IndexedDB) and give it a JSON backup
+  from the first release.
+- Add sync to a **private GitHub repo** with a token you create, in a later
+  phase. Every save is a commit, so nothing is lost, and the same repo can
+  record daily prices.
+- No hosted backend for now.
+- Build it in five small phases. Each phase can be published on its own and
+  comes with tests.
+
+---
+
+## 0. What the current code gives us
+
+These facts come from reading `search/app.js`, `search/binder.js`,
+`search/i18n.js`, the docs and the published data on 2026-11-16. Line numbers
+will drift, because another session is editing `search/` too.
+
+- **Card keys.** Each Pokémon has one file, `data/<key>.json`, with a key
+  like `134-vaporeon`, which is the National Dex number plus a slug. Each card
+  in it has an `id` such as `134-base2-12-firstEdition` or
+  `134-jpn_b02-23-holo`. That id is PokéCottage's own id, copied as it is by
+  `search/build_index.py` (`slim_card`). One id is one printing: language,
+  set, number and variant together. So 1st Edition, Unlimited and Reverse
+  Holo of the same card are different ids. We don't control these ids (see
+  §5).
+- **Card fields** in `data/<key>.json`: `id, name, lang, variant, rarity,
+  set, setName, cardNumber, released, image, imageLarge, productId, tcgUrl,
+  region`. Market links are merged in from `links/<key>.json`. Card details
+  (illustrator and so on) are in `details/<key>.json`.
+- **Catalog version.** `data/index.json` has an `updated` stamp, currently
+  `2026-11-16T05:15:20+0300`, which changes with every rebuild. The catalog
+  has 1,025 Pokémon and 81,659 printings.
+- **Prices.** `fetchPrices()` asks PokéCottage's TCGplayer price service
+  (`pokecottage-prices.hello-cfb.workers.dev/prices`) for product ids, 80 per
+  request and 2 requests at a time. `pickPriceRow()` and `applyPriceToCard()`
+  then pick the row that matches the printing's subtype (1st Edition, Reverse
+  Holo, Unlimited and so on) and take the market price, else the mid price,
+  else the lowest listing. The rule needs the card's `name`, `variant`,
+  `rarity` and `productId`, and whether that product id is unique within the
+  Pokémon's file (`pidCounts`). The ₺ figure comes from `loadFx()` (USD→TRY).
+- **No price history anywhere.** The price service only returns current
+  rows. Its version string ends in "price-history", but I checked on
+  2026-11-16: `/history` returns 404 and the payload has no dated fields. The
+  catalog keeps no prices. **So value over time needs snapshots we store
+  ourselves** (§4.3).
+- **Coverage.** 62,157 of the 81,659 printings (76%) have a TCGplayer
+  product. No Chinese printing does (16,602), and 1,290 English and 1,610
+  Japanese printings don't either. A Chinese card will never have a price
+  from this source.
+- **Cards filed under two Pokémon.** 311 product and variant pairs appear in
+  more than one Pokémon's file, for example Rowlet & Alolan Exeggutor-GX
+  under both `722-rowlet` and `103-exeggutor`, with a different `id` in each
+  (`722-…`, `103-…`). The collection has to treat these as one card (§1.5).
+- **The binder.** `CardBinder` (`binder.js`) takes any list of cards plus a
+  `describe(card)` callback, so it doesn't care where the cards come from.
+  `pocketHtml()` draws the sleeve, language tab and price sticker, and
+  `refresh()` updates the stickers in place. It can show a binder of owned
+  cards with no changes beyond the new badges.
+- **One Pokémon at a time.** `app.js` assumes one Pokémon is open
+  (`current.meta.key`). `withDetails()`, `resolveMarketLink()`,
+  `releaseHtml()` and the stage colour (`paintPokemonTheme`) all read it. A
+  binder that mixes Pokémon needs each card to carry its own Pokémon key and
+  number (Phase 0).
+- **What the browser stores today.** It stores only `pullfolio.langs` (the
+  language tabs) and `site-lang`, both in `localStorage`. The site's origin
+  is `https://kcglr.github.io`, which is **shared by every GitHub Pages site
+  under kcglr**. Any page there can read this storage, so keep the
+  `pullfolio` prefix on every key and database name.
+- **Style and libraries.** The site uses plain ES5-style scripts in IIFEs,
+  with no framework and no build step. JS tests run with `node --test`
+  (`tests/*.test.js`) and require modules the way `card-tilt.test.js` does.
+  Python tests: `.venv\Scripts\python.exe -m unittest discover -s tests`.
+
+---
+
+## 1. Adding, editing and removing cards
+
+### 1.1 What a saved card is
+
+The collection is a list of **copies** (one entry per batch of identical
+copies). Each entry holds:
+
+| Field | Meaning |
+|---|---|
+| `card` | the catalog id of the printing, e.g. `134-base2-12-firstEdition` |
+| `species` | the Pokémon file it was saved from, e.g. `134-vaporeon` |
+| `qty` | how many identical copies (1–999) |
+| `cond` | ungraded: `NM`, `LP`, `MP`, `HP` or `DMG` (TCGplayer's scale); or graded: company (PSA, BGS, CGC, SGC, TAG, ACE, other), grade (1–10 in half steps, plus BGS Black Label / Pristine), optional cert number |
+| `paid` | optional: the amount paid **each**, its currency (USD, TRY or EUR), and the same amount in USD at the purchase date's rate |
+| `bought` | optional purchase date (defaults to today; can be left blank) |
+| `value` | optional "my value" in USD, which overrides the market price (for graded or unpriced cards) |
+| `note` | optional free text, such as where you bought it |
+| `snap` | a copy of the card's catalog facts when saved: name, lang, set, number, variant, rarity, product id, whether the product id was unique in its file, image, release date |
+| `uid`, `added`, `updated` | a random id and timestamps, used for edits, undo and sync merges |
+
+Copies of the same card bought at different prices or in different
+conditions are separate entries. Each binder pocket shows one printing, and
+all your copies of it go in that pocket as a stack (`×3`).
+
+The `snap` copy is what keeps the collection working when the catalog
+changes. My binder can draw and price every card without loading
+`data/<key>.json` for each Pokémon. A card whose id disappears is still
+shown, with its picture and name, until it is matched again (§5).
+
+The language and variant don't need fields of their own, because picking the
+printing picks them. The form has a **printing switcher** that lists the
+card's sibling printings: same language, set and number, other variants
+(Holo, Reverse Holo, 1st Edition, Shadowless, stamps). They come from the
+open binder's cards (`cardSetKey()` plus `cardNumber`), so if you save from
+the Unlimited pocket but own the 1st Edition, you change it in one tap.
+
+### 1.2 From the pulled-out card
+
+The card file (`#sheet-price` and the site tiles) gets a new section under
+the price, **"In my binder"**:
+
+- **Not owned:** one sticker-yellow button, **Add to my binder**. It opens
+  an index-card slip inside the card file, not a modal on top of it, in the
+  same cream and notched-frame style as the picker shelf. The slip has:
+  - the printing switcher, prefilled;
+  - quantity, a − / number / + stepper;
+  - condition: two choices, **Ungraded** (NM … DMG chips, NM preselected) or
+    **Graded** (a company menu, a grade menu, a cert field);
+  - price paid each, a number field with a USD / ₺ / € switch. The default
+    currency follows the site language: ₺ in Turkish, $ in English;
+  - date bought, a native date input defaulting to today, with a "don't
+    know" option;
+  - my value (optional), shown under "More" with the note field.
+
+  **Save** puts the slip away. The section then reads "In your binder ×1"
+  with the copies list. Only quantity and condition need filling in, and
+  both have defaults, so saving takes one tap.
+- **Owned:** the section lists **Your copies**, one row per entry: quantity,
+  condition or grade, paid and date, then **Edit** and **Remove**. Under the
+  rows are the card's own numbers: value of your copies, total paid, and the
+  gain. An **Add another copy** link opens an empty slip.
+
+Keyboard and screen readers: the slip is a normal form with labels. Focus
+moves to its first field and returns to the button on close, and Escape
+closes the slip before it closes the card. Focus shows as the
+sticker-yellow border used on the toolbar, never the browser's blue ring.
+
+### 1.3 From a binder pocket: collect mode
+
+Hover buttons don't work on phones, and a long press is already used for
+tilting. So pockets get a mode instead.
+
+- A toolbar chip next to "Hide reverse holo": **Mark cards I own**
+  (`aria-pressed`). While it is on:
+  - tapping a pocket **adds one ungraded NM copy** with no price, instead of
+    pulling the card out. Tapping an owned pocket again removes that quick
+    copy;
+  - an undo strip (a cream index-card strip at the bottom, `role="status"`)
+    says "Added Vaporeon · Undo" or "Removed … · Undo";
+  - swipes still turn pages. `suppressClickUntil` already tells swipes from
+    taps;
+  - keyboard: pockets are buttons, so Enter or Space toggles them. In this
+    mode they carry `aria-pressed`.
+- A pocket whose copies have a price, a date or a grade isn't removed by a
+  tap. The strip says "Has details. Pull the card out to edit it." That
+  stops a careless tap from losing data you typed in.
+- Collect mode is for working through a master set quickly. Details can be
+  added later from the pulled-out card.
+
+In **every** Pokémon's binder, owned pockets get a small sticker-yellow tick
+tab on the sleeve's top corner, with `×n` when you have more than one. It
+appears instantly, with no bounce. The pocket's `aria-label` adds "in your
+binder, 2 copies".
+
+### 1.4 Editing and removing
+
+- **Edit** reopens the slip with the entry's values. Saving updates
+  `updated`.
+- **Remove** takes the entry out at once and shows the undo strip for about
+  8 seconds. There is no "are you sure?" dialog. Undo is faster and safer.
+- **Remove all copies** sits at the bottom of the copies list and also has
+  undo.
+- In My binder, removing the last copy leaves the pocket in place until the
+  binder is next redrawn, so the pages don't jump under your finger.
+- Removed entries leave a small tombstone (`uid` plus time) so a sync
+  doesn't bring them back (§2.4).
+
+### 1.5 Cards filed under two Pokémon
+
+Ownership is also matched by a **printing signature**: product id, variant,
+language, set and number. A Rowlet & Alolan Exeggutor-GX saved from Rowlet's
+binder therefore shows as owned in Exeggutor's binder too, and is counted
+once in the totals. In the "by Pokémon" breakdown it counts under the
+Pokémon you saved it from. If you try to add it again from the other
+binder, the slip says "Already in your binder (saved from Rowlet)" and
+offers to add a copy to that entry.
+
+---
+
+## 2. Storage and sync
+
+### 2.1 Options compared
+
+The site is static GitHub Pages with no server, so the collection lives in
+the browser, in a file, or with a service the browser talks to directly.
+
+| Option | Cost | Privacy | Effort | Risk of losing data | Other devices |
+|---|---|---|---|---|---|
+| **A. Browser storage only** (IndexedDB) | Free | Best: never leaves the device | Small | **High**: clearing site data, a new phone or browser, private windows, and Safari on iPhone deleting storage for sites you haven't opened in 7 days of use | No |
+| **B. A + JSON export/import** | Free | Best: the file is yours | Small (A plus about half a day) | **Low** if you export after big changes (the site reminds you); only by hand | By moving the file |
+| **C. A + sync to a secret gist** (token you supply) | Free | **Medium**: a "secret" gist is unlisted, not private, so anyone with its URL can read it; a gist token can write all your gists | Medium | Very low: gists keep revisions | Yes |
+| **D. A + sync to a private GitHub repo** (fine-grained token you supply) | Free: private repos and the API are free, and Actions has 2,000 min/month on the free plan | Good: private repo, and the token can only touch that one repo's contents | Medium (about 2–3 days on top of A+B) | **Very low**: every save is a commit you can roll back, and each device keeps a copy | Yes |
+| **E. Hosted backend with accounts** (Supabase or Firebase) | Free at this size. Supabase's free projects pause after a week without use (Pro is $25/month). Firebase's free Spark plan has daily quotas. Check both before choosing | **Lowest**: emails and collections sit with a third party. If other visitors sign up, you're the data controller under KVKK/GDPR: privacy notice, deletion on request | **Large**: sign-in, security rules, an SDK from a CDN, account screens, ongoing upkeep | Low, but free tiers have limited backups and you depend on the provider | Yes, and for every visitor without a token |
+
+Notes on C and D:
+- The GitHub REST API allows browser requests (CORS), so the static site can
+  call it directly. The token would live in this browser's `localStorage`.
+  Because of the shared `kcglr.github.io` origin, any page published there
+  could read it. Those pages are all yours, but it is the reason to scope
+  the token to one repo and give it an expiry.
+- On the token form, "Remember on this device" is on by default. Untick it
+  on a shared computer, and the token is kept only for the tab's session.
+- The site only ever sends the token to `api.github.com`.
+
+### 2.2 Recommendation
+
+**A + B in the first release, D in a later phase, E not now.**
+
+- A + B costs nothing, keeps everything private, and works for any visitor
+  without an account. The backup file covers the real risks: a new phone,
+  cleared data, Safari's 7-day rule.
+- D suits you in particular. You already use GitHub, it's free, and git
+  history means a bad sync or a mistaken delete can always be undone. The
+  same private repo can also run a small daily GitHub Action that records
+  your cards' prices, which gives a complete value-over-time chart even on
+  days you don't open the site (§4.3).
+- C is the same amount of work as D, with weaker privacy and broader token
+  scope, so skip it.
+- E only pays off if many other visitors want sync without making a token.
+  Revisit it if the feature gets used that way.
+
+### 2.3 Inside the browser
+
+- **IndexedDB** database `pullfolio`, with these stores:
+  - `copies` (keyed by `uid`);
+  - `removed` (tombstones);
+  - `meta`: the catalog stamp last reconciled, the last backup time, settings
+    such as currency;
+  - `prices`: the last known price payload per product id and when it was
+    fetched, so My binder opens with values at once and then refreshes;
+  - `snapshots`: one record per day (§4.3).
+- Use a ~60-line promise wrapper written in the site's own style, with no
+  library.
+- `localStorage` stays for small view preferences only: My binder's sort and
+  collect mode, under `pullfolio.*` keys like today's `pullfolio.langs`.
+- On the first save, call `navigator.storage.persist()` where the browser
+  supports it. That asks the browser not to evict the data.
+- If IndexedDB is blocked (some private windows), keep the collection in
+  memory and show a line: "This window won't keep your binder. Download a
+  backup before you close it."
+- **Backup reminder:** after 20 changes, or 14 days since the last backup,
+  My binder's summary card shows "Last backup 3 Nov · Download". It isn't a
+  popup.
+
+### 2.4 The file format (export, import and sync)
+
+One JSON file, the same for backups and for `collection.json` in the sync
+repo:
+
+```json
+{
+  "format": "pullfolio-collection",
+  "version": 1,
+  "updated": "2026-11-16T19:02:11Z",
+  "catalog": "2026-11-16T05:15:20+0300",
+  "settings": { "currency": "USD" },
+  "copies": [
+    {
+      "uid": "c_k3v9x2q8",
+      "card": "134-base2-12-firstEdition",
+      "species": "134-vaporeon",
+      "qty": 1,
+      "cond": { "kind": "raw", "grade": "NM" },
+      "paid": { "amount": 10300, "cur": "TRY", "usd": 250.0, "rateDate": "2026-10-03" },
+      "bought": "2026-10-03",
+      "value": null,
+      "note": "",
+      "added": "2026-11-16T19:02:11Z",
+      "updated": "2026-11-16T19:02:11Z",
+      "snap": {
+        "name": "Vaporeon", "lang": "ENG", "set": "Jungle", "no": "12/64",
+        "variant": "1st Edition", "rarity": "1st Edition", "released": "1999-06-15",
+        "pid": "45123", "pidUnique": true,
+        "img": "https://pokecottagecdn.com/mastersets/images/cards/…__thumb.webp"
+      }
+    }
+  ],
+  "removed": [{ "uid": "c_a81mz0tt", "at": "2026-11-15T10:00:00Z" }]
+}
+```
+
+A graded copy's condition looks like
+`{ "kind": "graded", "by": "PSA", "grade": "10", "cert": "12345678" }`.
+
+- **Export:** *Download backup* saves `pullfolio-binder-2026-11-16.json`.
+  Price snapshots are included by default, since they're small. *Download
+  as CSV* gives one row per entry for spreadsheets. CSV is export only.
+- **Import:** *Load a backup* shows a summary first ("212 cards, 38 Pokémon,
+  saved 3 Nov") and two buttons: **Merge** (keep both; the newer `updated`
+  wins per entry) or **Replace**. Replace first downloads an automatic
+  backup of what's there.
+- **Imported files are untrusted.** Check the format and version, cap the
+  size, clamp numbers, and escape every string on render (`escapeHtml` is
+  already used everywhere). Only keep image URLs on `pokecottagecdn.com` and
+  re-take them from the catalog when the card is matched. Version 2 and
+  later get a migration function, with tests.
+- **Sync merge (D):** per entry, the newer `updated` wins. Tombstones win
+  over older edits. Saves go out with GitHub's file `sha`. If the file
+  changed on another device (409), fetch it, merge and save again. Saves
+  wait 5 seconds after the last change, and also go out when the tab is
+  hidden. If one is lost, the next visit catches up, because the local copy
+  is complete.
+
+---
+
+## 3. The "My binder" view
+
+It's the same binder, filled with your cards. Everything reuses what's
+there: the result header, toolbar, picker shelf, language tabs, `CardBinder`,
+the pull-out and the card file. Nothing new animates beyond what the site
+already does, and there are no game stats.
+
+**Getting there**
+- A top-bar link **My binder** with a count chip ("My binder 212"), next to
+  "Find a Pokémon".
+- On the front page, a small cream tag under the label pocket: "My binder ·
+  212 cards".
+- Address: `#my-binder`. `findByHash()` would fuzzy-match any hash to a
+  Pokémon, so this route is checked first.
+
+**The closed binder, the cover and the colour**
+- The cover's sprite print repeats **the Pokémon you own**.
+  `paintSpritePrint()` gets a list instead of one number, seeded so it looks
+  the same on every visit. The label says "My binder".
+- An empty collection shows the closed binder (`closedBinder()`) with the
+  note "Your binder is empty. Pull out any card and press *Add to my
+  binder*."
+- The page slider is sticker yellow. Its sprite thumb is your most valuable
+  card's Pokémon.
+- When a card is pulled out, the stage is lit in **that card's** Pokémon's
+  colour (`paintPokemonTheme(number)` per card).
+
+**The summary card (new)**
+
+A cream index card with the notched ink frame sits where a Pokémon's binder
+has its art and title:
+- **Total value** in a big sticker-yellow figure, USD with ≈ ₺ beside it, as
+  on the price sticker.
+- **Paid**, **Gain/loss** (amount and %): ink for gains and the site's coral
+  for losses. Colour is never the only signal, so there's a + or − sign and
+  the words.
+- Counts: "212 cards · 180 printings · 38 Pokémon".
+- Coverage: "196 priced · 16 without a price (not counted)" and "4 graded at
+  raw price". Each opens the matching filter.
+- "Prices from TCGplayer · 14:05" and, when due, the backup reminder.
+- Three buttons that open the shelf under the toolbar (the same mechanism
+  as the Sets and Variants pickers): **Breakdown**, **Value over time**,
+  **Backup & sync**.
+- Totals update in place, with no counting-up animation.
+
+**Toolbar and filters**
+- Sort: value high→low (default), gain high→low, recently added, Pokémon
+  No., set, newest or oldest printing.
+- Pickers: the existing **Sets** and **Variants** pickers, plus a new
+  **Pokémon** picker built the same way: rows with the box icon, name, number
+  and count, multi-select tick boxes.
+- Chips: "Hide reverse holo" (existing), "Graded only", "No price".
+- The language tabs on the binder's top edge come from your cards, as now.
+  Each binder remembers its own language pick, so My binder doesn't change
+  the tabs you use in Pokémon binders.
+
+**Pockets**
+- They are the same pockets. The price sticker shows the price of one copy,
+  the same number the Pokémon binders show.
+- New: a `×n` badge when you have several copies, and a small ink slab tag
+  ("PSA 10") on graded cards.
+- A card without a price has no sticker, as now, and shows "no price" in its
+  label.
+- **Unmatched cards** (§5) go on their own page(s) at the end, behind a
+  divider tab, using the picture and name saved with the card.
+
+**The pulled-out card in My binder**
+- It's the same card file (header, price sticker, site tiles, details) with
+  the "In my binder" section open.
+- When a card is pulled out, its Pokémon's `data/`, `links/` and `details/`
+  files load. They're cached and small, so the site tiles and facts work as
+  they do in the Pokémon's own binder.
+- A link "Open Vaporeon's binder" goes to that Pokémon's full binder.
+
+**In each Pokémon's binder**
+- The owned tick on pockets (§1.3).
+- A progress line under the subtitle: "You own 62 of 180 printings (34%)",
+  as a thin bar in the Pokémon's colour, like the page slider. It counts
+  printings that are visible under the current filters, so with ENG ticked
+  it's your English master set.
+- Two chips: **Owned** and **Missing** (missing = the master-set checklist).
+
+---
+
+## 4. Portfolio numbers
+
+### 4.1 Valuing one copy
+
+1. If you set **my value**, use it.
+2. Otherwise use the **TCGplayer market price** for the printing, picked by
+   the same `pickPriceRow()` rule as the price sticker: market, else mid,
+   else lowest listing. The rule moves into a shared module (Phase 0) so the
+   sticker and the totals can never disagree.
+3. Otherwise the copy is **unpriced**. It's listed and counted, but its
+   value isn't added (§4.6).
+
+Card value = value of one copy × qty. Ungraded conditions are stored and
+shown, but **don't change the value** (decision 6). The price service gives
+one market price per printing, mostly near-mint sales, and there's no data
+to base a discount on. Graded copies without "my value" are counted at the
+**raw** price and labelled "raw price" (decision 5). TCGplayer's market
+price isn't a graded price, and PriceCharting's graded prices need its paid
+API.
+
+Prices for My binder come from one `fetchPrices()` call with the product ids
+saved with the cards: 80 per request, 2 at a time, so 1,000 cards is about
+13 requests. They're cached in IndexedDB, so the binder opens with the last
+values and refreshes in the background. The page says which time the prices
+are from.
+
+### 4.2 Cost basis and gain/loss
+
+- Cost = the sum of `paid.usd × qty` over copies with a price paid.
+- Gain/loss = value − cost, counted **only over copies that have both a
+  price paid and a value**. The card says so: "Gain over 140 cards with a
+  price paid".
+- A price paid in ₺ or € is converted to USD **at the purchase date's
+  rate**, stored with the copy, and never recomputed. The rate comes from
+  Frankfurter's dated endpoint, which uses ECB reference rates (they include
+  TRY). The site already uses Frankfurter as its fallback for today's rate.
+- The summary shows USD first with ≈ ₺, like the rest of the site. A
+  **"Show in ₺"** toggle (decision 4) shows value at today's rate against
+  what you paid in lira.
+  - That's the honest number if you think in lira.
+  - Lira inflation makes most cards look like gains in ₺.
+  - The toggle's help line explains this.
+
+### 4.3 Value over time
+
+**Where history comes from.** Neither the price service nor the catalog
+keeps old prices (§0), so the site has to store snapshots itself. There are
+three sources, in the order they should be built:
+
+1. **Browser snapshots** (Phase 4). Every day you open My binder and its
+   prices load, one record is saved: `{ date, usdTry, prices: { cardId:
+   unitUsd } }` for the cards you own.
+   - At about 25 bytes per card per day, 500 cards for a year is about 4.5
+     MB. That's fine for IndexedDB. Only prices that changed since the last
+     record are stored.
+   - Days you don't visit are gaps. The chart draws steps between the points
+     it has.
+2. **A daily GitHub Action in your sync repo** (Phase 5, with sync D). Once
+   a day it:
+   - reads `collection.json`;
+   - asks the same price service for your product ids only, a handful of
+     requests;
+   - adds the day's prices to `history/2026-11.json`.
+
+   The site reads this history with the same token. It gives a complete
+   daily series, free, at about a minute of Actions time per day.
+3. **Backfill, maybe later.** Some public archives of TCGplayer's daily
+   prices exist (for example TCGCSV). Check their terms and size before
+   relying on one. Nothing in the plan depends on this.
+
+**Cost line.** "What you paid" over time needs no snapshots: it's the running
+sum of the price paid by purchase date. So the chart shows a cost line from
+day one, and the value line fills in as snapshots build up.
+
+**The chart.** It goes in the shelf, under *Value over time*:
+- A pixel step chart in the binder's materials: the value line in sticker
+  yellow on ink, the cost line as a cream dashed line, and a 4 px grid like
+  the logo.
+- Ranges: 30 days, 90 days, a year, all.
+- It's the same family as the info card's printings-per-year bars. It
+  appears without a draw-on animation, and reduced motion changes nothing
+  because nothing moves.
+- Each point's value counts the copies you **owned on that day** (by date
+  bought, else date added), priced that day. Adding 50 cards shows as a step
+  up in value, with the cost line stepping up with it, not as a "gain".
+
+### 4.4 Breakdowns
+
+The *Breakdown* shelf has three tabs: **By set**, **By language**, **By
+Pokémon**. Each row has:
+- a name;
+- the number of cards;
+- their value;
+- a bar for their share of the total, in sticker yellow, with the biggest
+  in red, as in the info card's chart.
+
+Sets are grouped by language in binder-tab order, as the Sets picker does.
+Clicking a row filters the binder to it, which is the same as using that
+picker, and the shelf closes. The rows add up to the total, and unpriced
+cards show as their own grey row so nothing silently disappears. All of it
+is computed from the current prices, so it ships before snapshots exist
+(Phase 4a).
+
+### 4.5 Top movers
+
+Top movers compares each card's current price with its price in the nearest
+snapshot at least **7 days** old (with a **30 days** switch). It ranks by
+change in USD × qty and shows up to 5 risers and 5 fallers: thumbnail, name,
+set, old → new, and the change in $ and %. Cards without both prices are
+left out. Until a week of snapshots exists, the panel says "Movers show
+after a week of prices", not an empty list. With the daily Action (§4.3,
+source 2), movers are ready after 7 days whether you visit or not.
+
+### 4.6 Cards without a price
+
+- The summary card says "16 without a price (not counted)". Clicking it
+  turns on the "No price" chip, so the binder shows just those cards.
+- Each one's card file explains why: "No TCGplayer product for this
+  printing" for no product id, or "TCGplayer has no sales yet" for a product
+  with no price. It also offers **Set my value**.
+- Expect this to be common for Chinese cards: none of the 16,602 Chinese
+  printings has a TCGplayer product. "My value" lets a Chinese collection
+  still add up.
+
+---
+
+## 5. Catalog updates
+
+The weekly rebuild (the external "card bots" job, Mondays around 05:00
+Istanbul time) rewrites `data/`. Ids come from PokéCottage, so they usually
+stay the same, but a set code, a variant name or a Pokémon's slug can
+change. Saved cards stay matched like this:
+
+1. **When:** whenever `data/index.json`'s `updated` stamp differs from the
+   one stored with the collection. It runs on the next My binder visit, and
+   for one Pokémon whenever its binder opens, since that file has just been
+   loaded anyway. It only fetches the files of Pokémon you own, which are
+   browser-cached.
+2. **Exact id found:** refresh `snap` (image, product id, product-id
+   uniqueness, name and set spelling). Nothing else changes.
+3. **Pokémon key changed** (slug renamed): find the Pokémon by its Dex
+   number in `index.json` and use the new key.
+4. **Id gone:** try, in order, within that Pokémon's file. Stop at the first
+   rule that finds **exactly one** card:
+   1. same language + set name + card number + variant;
+   2. same language + card number + name + variant, with the set name
+      compared loosely (`fold()`);
+   3. same product id + variant.
+
+   A match is applied silently, and the old id is kept in a `moved` list on
+   the copy so it can be undone.
+5. **No single match:** the copy becomes **unmatched**. It isn't deleted,
+   and it's still priced with its saved product id when it has one. It moves
+   to the "Unmatched cards" page at the end of My binder, with a **Find its
+   printing** button. That button opens the Pokémon's binder with a strip
+   that says "Pick the printing for your Vaporeon (Jungle 12/64)". The next
+   pocket you tap becomes the card.
+6. **Never** delete or merge copies automatically. If two copies end up on
+   the same card, they stay separate entries in the same pocket.
+
+Tests (Phase 1 and 2) use fixture pairs of old and new species files: a
+renamed set code, a renamed variant, a slug change, an ambiguous case, a
+removed card. Each must land as described above.
+
+---
+
+## 6. Rollout
+
+### 6.1 New Turkish and English strings
+
+New keys go in `search/i18n.js` in the existing style: `{one, other}` in
+English, a single form in Turkish. Condition codes, grading companies and
+variant names stay English and carry `lang="en"`, like the variants do now,
+so Turkish capitals (İ) stay off them. The main ones:
+
+| Key | English | Turkish |
+|---|---|---|
+| `nav.mine` | My binder | Klasörüm |
+| `mine.empty` | Your binder is empty. Pull out any card and press “Add to my binder”. | Klasörün boş. Herhangi bir kartı kılıfından çıkar ve “Klasörüme ekle”ye bas. |
+| `own.add` | Add to my binder | Klasörüme ekle |
+| `own.in` | In your binder ×{n} | Klasöründe ×{n} |
+| `own.another` | Add another copy | Bir kopya daha ekle |
+| `own.printing` | Printing | Baskı |
+| `own.qty` | Quantity | Adet |
+| `own.condition` | Condition | Durum |
+| `own.raw` / `own.graded` | Ungraded / Graded | Derecesiz / Derecelendirilmiş |
+| `cond.NM` … `cond.DMG` | Near Mint, Lightly Played, Moderately Played, Heavily Played, Damaged | Near Mint (kusursuza yakın), Az oynanmış, Orta oynanmış, Çok oynanmış, Hasarlı |
+| `own.grader` / `own.grade` / `own.cert` | Grading company / Grade / Cert number | Derecelendirme şirketi / Puan / Sertifika no. |
+| `own.paid` | Price paid (each) | Alış fiyatı (adet başı) |
+| `own.date` / `own.dateUnknown` | Date bought / Don't know | Alış tarihi / Bilmiyorum |
+| `own.myValue` | My value (optional) | Kendi değerim (isteğe bağlı) |
+| `own.note` | Note | Not |
+| `own.save` / `own.edit` / `own.remove` | Save / Edit / Remove | Kaydet / Düzenle / Çıkar |
+| `own.copies` | Your copies | Sendeki kopyalar |
+| `undo.added` / `undo.removed` | Added {name}. / Removed {name}. | {name} eklendi. / {name} çıkarıldı. |
+| `undo` | Undo | Geri al |
+| `sum.value` / `sum.paid` / `sum.gain` | Total value / Paid / Gain/loss | Toplam değer / Ödenen / Kâr/zarar |
+| `sum.unpriced` | {n} without a price (not counted) | Fiyatı olmayan {n} kart (hesaba katılmadı) |
+| `sum.raw` | {n} graded at raw price | {n} derecelendirilmiş kart derecesiz fiyatla |
+| `sum.inLira` | Show in ₺ | ₺ olarak göster |
+| `shelf.breakdown` / `shelf.history` / `shelf.backup` | Breakdown / Value over time / Backup & sync | Dağılım / Zaman içinde değer / Yedek ve eşitleme |
+| `by.set` / `by.lang` / `by.pokemon` | By set / By language / By Pokémon | Sete göre / Dile göre / Pokémon’a göre |
+| `movers.title` / `movers.wait` | Top movers / Movers show after a week of prices. | En çok değişenler / Değişimler bir haftalık fiyattan sonra görünür. |
+| `collect.mode` | Mark cards I own | Sahip olduklarımı işaretle |
+| `progress` | You own {n} of {total} printings | {total} baskının {n} tanesi sende |
+| `filter.owned` / `filter.missing` | Owned / Missing | Sendekiler / Eksikler |
+| `backup.download` / `backup.load` / `backup.last` | Download backup / Load a backup / Last backup {date} | Yedeği indir / Yedek yükle / Son yedek: {date} |
+| `backup.merge` / `backup.replace` | Merge / Replace | Birleştir / Değiştir |
+| `sync.title` | Sync with GitHub | GitHub ile eşitle |
+| `unmatched.title` / `unmatched.find` | Unmatched cards / Find its printing | Eşleşmeyen kartlar / Baskısını bul |
+| `store.volatile` | This window won't keep your binder. Download a backup before you close it. | Bu pencere klasörünü saklamayacak. Kapatmadan önce yedeği indir. |
+
+Number input accepts both `1,250.50` and `1.250,50`, reading the decimal
+mark from the site language. Money keeps the current formatting:
+`formatUsd()` in en-US, lira with `num()` in tr-TR.
+
+### 6.2 Phones
+
+- The binder already shows one page per view on phones.
+- On phones the summary card shrinks to a strip (total, gain, and a caret)
+  and expands on tap.
+- The slip opens inside the card file, which on phones sits under the card,
+  and scrolls into view.
+- Number fields use `inputmode="decimal"`; the date uses the native picker.
+- Tap targets are at least 44 px: the quantity stepper, condition chips and
+  the copies' Edit and Remove.
+- Collect mode uses the whole pocket as the target. Long press stays free
+  for the tilt.
+- The undo strip sits above the bottom safe area (`env(safe-area-inset-bottom)`).
+- The shelf and the chart take the full width. Breakdown rows wrap their
+  name above the bar.
+- iPhone Safari's 7-day storage rule is the main phone risk. The backup
+  reminder and, later, sync cover it. Also say on the Backup panel that
+  adding the site to the home screen keeps its storage.
+
+### 6.3 Phases
+
+Each phase can be published by itself. Before each publish:
+1. run both test suites;
+2. check it on the local server (`start.cmd`, http://127.0.0.1:8000/) in
+   English and Turkish, at phone width (375 px), with reduced motion, with
+   the keyboard only, and in dark mode;
+3. **ask you**;
+4. publish through `cache/pages-repo` and the gh CLI. Never run
+   `search/publish.sh` on this PC.
+
+**Phase 0: groundwork (nothing visible)**
+- Move `bestAmount()`, `pickPriceRow()` and `applyPriceToCard()` into
+  `search/price-pick.js`, written in the `card-tilt.js` style so node tests
+  can require it. `app.js` calls it instead. Golden tests on saved price
+  payloads (such as product 45123's rows) prove the stickers come out the
+  same as today.
+- Give every card object its Pokémon key and number (`card.species`,
+  `card.speciesNo`). `withDetails()`, `resolveMarketLink()`, `releaseHtml()`
+  and the stage colour read them instead of `current.meta`.
+- Add `search/collection-core.js`. It is pure logic with no DOM: validate a
+  copy, merge collections, the matching rules from §5, valuation, totals,
+  breakdowns, movers, file import and export with migration. Plus
+  `tests/collection-core.test.js`.
+- Add the new files to `copy_app()` in `build_index.py`, to the copy and
+  `git add` lines of `search/publish.sh`, and to a Python test that checks
+  both lists.
+- **The card bots:** before Phase 1 goes live, change the external weekly
+  job so it publishes `data/` only, or copies the new files too. Otherwise
+  the Monday run puts back an older `index.html` and `app.js` and the
+  feature disappears. The copies saved in browsers are safe either way,
+  because the old app never touches IndexedDB.
+
+**Phase 1: save cards**
+- `search/collection-store.js`: IndexedDB with the in-memory fallback,
+  `persist()`, and undo.
+- The "In my binder" section and slip in the card file (§1.2), with edit,
+  remove and undo (§1.4).
+- The owned tick and `×n` on pockets in every Pokémon's binder. Matching by
+  id and by signature (§1.5). Reconciliation runs automatically when a
+  binder opens (§5, steps 1–4).
+- The top-bar link opens a small Backup panel for now: count, **Download
+  backup**, **Load a backup**, CSV.
+- Tests: the store against an in-memory backend (same interface), slip
+  validation (quantity limits, grades, decimal parsing in both languages),
+  import of bad files (wrong format, huge numbers, script in names, foreign
+  image hosts), the export/import round trip, and the reconcile fixtures.
+
+**Phase 2: My binder**
+- The `#my-binder` view (§3): the cover print of your Pokémon, the binder of
+  owned cards, language tabs, sort, the Sets, Variants and Pokémon pickers,
+  the chips.
+- The summary card: total value, paid, gain/loss, counts, unpriced, graded
+  at raw price, price time, backup reminder.
+- The "Unmatched cards" page and **Find its printing** (§5, step 5).
+- Prices cached in IndexedDB.
+- Tests: totals (value × qty, my value overrides, unpriced not counted,
+  gain only over copies with a price paid, currency conversion with a
+  stored rate), sort orders, and the Pokémon picker counts under the other
+  filters (like the existing pickers).
+
+**Phase 3: quick add and progress**
+- Collect mode (§1.3), the master-set progress line, and the Owned and
+  Missing chips.
+- Tests: toggle and undo, the protected-copy rule, progress under language
+  filters, and the tag-team duplicate showing as owned in both binders.
+
+**Phase 4: the numbers**
+- **4a.** The Breakdown shelf: by set, language and Pokémon, with filter on
+  click.
+- **4b.** Daily browser snapshots and the Value over time chart, with the
+  cost line from day one.
+- **4c.** Top movers (7 and 30 days).
+- Tests: breakdowns add up to the total, one snapshot per day (the second
+  visit updates it), changed-prices-only storage, a chart series where copies
+  count from their date, movers ranking and the 7-day wait.
+
+**Phase 5: sync (D)**
+- A *Backup & sync* panel: repo name, token field, "Remember on this
+  device", **Sync now**, and the last sync time.
+- Steps for making the fine-grained token: only the one repo, Contents read
+  and write, 1-year expiry.
+- The 5-second delayed save, the `sha` conflict retry and merge, and a clear
+  status: "Synced 14:05", "Offline, will sync later", "Token expired".
+- **5b (optional).** The daily GitHub Action in the sync repo writes
+  `history/YYYY-MM.json`. The chart and movers use it when it's there.
+- Tests: merge (edits on two devices, delete against edit, tombstones), the
+  409 retry against a fake GitHub, and the token never appearing in any URL
+  or export file.
+
+**Later, if wanted:** a wishlist, CSV import, a read-only link to share your
+binder, a hosted backend (E) for visitors without GitHub.
+
+---
+
+## 7. Decisions for you
+
+The first four shape the build. The rest are smaller and have safe defaults.
+
+| # | Decision | Options | Recommendation |
+|---|---|---|---|
+| 1 | **Who gets the feature** | just you, or every visitor | **Every visitor.** It's local and private by default, and sync is opt-in. It costs nothing extra and needs no accounts. |
+| 2 | **Where the collection lives** | A, A+B, C, D, E (§2.1) | **A + B now, D in Phase 5, not E.** Free and private, and with D nothing is ever lost. |
+| 3 | **What to call it** | "My binder" / "Klasörüm" or "My collection" / "Koleksiyonum" | **"My binder"** in the nav and title, which fits the site's binder language. Say "collection" in sentences. |
+| 4 | **Currency for paid and gain** | USD only; USD with a ₺ toggle; ₺ only | **USD first with ≈ ₺, plus a "Show in ₺" toggle.** Paid prices can be entered in ₺, $ or €, converted at the purchase date's rate. |
+| 5 | **Graded cards' value** | raw price, labelled; left out of the total; manual only | **Raw price, labelled "raw price", with an optional "my value".** It errs low rather than guessing high. |
+| 6 | **Condition and value** | store only; discount LP/MP/HP | **Store only.** There's no price data per condition. |
+| 7 | **Adding from a pocket** | collect mode; a "+" corner on hover | **Collect mode.** It works on phones and keyboards and doesn't fight the tilt. |
+| 8 | **Pockets** | one per printing with `×n`; one per copy | **One per printing**, copies stacked. |
+| 9 | **Price history** | browser snapshots; plus the daily Action | **Browser snapshots in Phase 4, the Action with sync in Phase 5.** |
+| 10 | **Owned marks and master-set progress in every Pokémon's binder** | yes or no | **Yes** (Phase 3). It's the most useful extra for a master-set collector. |
+| 11 | **Sync repo** | name and visibility | **A new private repo, e.g. `kcglr/pullfolio-collection`**, with a fine-grained token for that repo only. |
+| 12 | **Wishlist** | now or later | **Later.** Keep v1 to what you own. |
+| 13 | **The card bots** | publish data only; add the new files to its list | **Publish data only.** It has to be settled before Phase 1 goes live (Phase 0). |
+
+---
+
+## 8. Files this will touch (for later)
+
+- **New:**
+  - `search/price-pick.js`;
+  - `search/collection-core.js`;
+  - `search/collection-store.js`;
+  - `search/collection.js` (the UI: slip, My binder, shelf panels);
+  - `tests/price-pick.test.js`;
+  - `tests/collection-core.test.js`;
+  - reconcile fixtures under `tests/fixtures/`.
+- **Changed:**
+  - `search/app.js`: per-card Pokémon key, hooks for the "In my binder"
+    section, the route;
+  - `search/binder.js`: the `×n`, tick and slab badges in `pocketHtml()` and
+    `refresh()`, and the collect-mode tap;
+  - `search/index.html`: the nav link, the sheet section, script tags with
+    `?v=`;
+  - `search/theme.css`;
+  - `search/i18n.js`;
+  - `search/build_index.py` and `search/publish.sh` (file lists);
+  - `docs/PULLFOLIO.md`: a short section once Phase 1 ships.

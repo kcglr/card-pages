@@ -72,6 +72,8 @@ def static_path(url_path: str) -> Path | None:
         return SEARCH / url_path.lstrip("/")
     if re.fullmatch(r"/assets/markets/[a-z]+\.png", url_path):
         return SEARCH / url_path.lstrip("/")
+    if re.fullmatch(r"/assets/backs/[a-z-]+\.webp", url_path):
+        return SEARCH / url_path.lstrip("/")
     if re.fullmatch(r"/(links|details)/\d+-[a-z0-9-]+\.json", url_path):
         return SEARCH / "dist" / url_path.lstrip("/")
     for folder in ("sample", "sample_single", "out"):
