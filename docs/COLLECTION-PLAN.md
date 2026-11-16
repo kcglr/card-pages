@@ -1,7 +1,8 @@
 # My collection: plan
 
-Status: **plan only** (written 2026-11-16). Nothing here is built yet. The
-open decisions are at the end, each with a recommendation.
+Status (2026-11-16): the decisions in §7 were all taken as recommended.
+**Phases 0–2 are built** in the source but **not published**; what was built
+and where it differs from this plan is in §9. Phases 3–5 are still a plan.
 
 "My binder" is a binder of the cards you own. You add a card from the
 pulled-out card page or straight from a pocket, with how many you have, their
@@ -789,3 +790,61 @@ The first four shape the build. The rest are smaller and have safe defaults.
   - `search/i18n.js`;
   - `search/build_index.py` and `search/publish.sh` (file lists);
   - `docs/PULLFOLIO.md`: a short section once Phase 1 ships.
+
+## 9. What was built (Phases 0–2)
+
+Built on 2026-11-16, in the source only. Nothing is published yet.
+
+**Files**
+- New: `search/collection-core.js` (logic, no DOM), `search/collection-store.js`
+  (IndexedDB), `search/collection.js` (the card-file section, the slip, the undo
+  strip, backups, the summary card), `tests/collection-core.test.js`.
+- `search/price-pick.js` came first (Phase 0) and `app.js` now prices cards
+  through it.
+- Changed: `app.js` (the `#my-binder` view and route, Pokémon picker, value,
+  gain, added and No. sorts, catalog matching), `binder.js` (tick, `×n` and
+  slab badges), `index.html` (top-bar link, sheet section, scripts; app.js
+  `?v=30`), `theme.css`, `i18n.js` (English and Turkish), and the file lists in
+  `local_server.py`, `build_index.py` and `publish.sh`. A test in
+  `tests/test_local.py` checks that every script and stylesheet the page loads
+  is in all three lists.
+
+**Where it differs from the plan**
+- Storage (§2.3): one IndexedDB store, `kv`, holding two records:
+  `collection` (the whole file from §2.4, with its `removed` tombstones,
+  catalog stamp and settings) and `prices` (the last payloads and their time).
+  The collection is small, so one record keeps saves and tab sync simple.
+  Saves wait 250 ms and are flushed when the page is hidden. Other tabs reload
+  through a `BroadcastChannel`.
+- Phase 1's separate Backup panel was skipped. The top-bar link opens My
+  binder straight away; its summary card (or the empty binder) has **Download
+  backup**, **Load a backup** and **CSV**.
+- In My binder every pocket is yours, so pockets show only `×n` (two or more
+  copies) and a slab label, not the tick.
+- A card that disappears from the catalog sorts last and says so in its card
+  file and in the summary. The "Unmatched cards" page and **Find its
+  printing** (§5, step 5) are **not built yet**.
+- While a card is pulled out of My binder, changes wait until it is put back,
+  so its pocket doesn't move under it.
+
+**Tested**
+- 13 core tests (snapshots, cleaning, signatures, edit/remove/undo, merge,
+  reconcile and its ambiguous cases, totals, amount parsing, currency
+  conversion, backup files, CSV), plus the 7 price-pick tests and the whole
+  Python suite (60 tests).
+- By hand in the local preview: add (raw and graded, paid in USD and in lira at
+  the purchase-date rate), edit, remove and undo, the pocket badges, My binder
+  with saved and live prices, the value sort, the Pokémon picker, re-filing after
+  a card goes back, the empty binder, the catalog stamp, CSV, Turkish, and 375 px
+  width with no sideways scroll. No console errors.
+- **Not yet checked:** the store has no automated tests, and these checks
+  weren't done: loading a backup file through the file picker, keyboard only,
+  reduced motion, Safari and Firefox. Light mode was only glanced at (top
+  bar and empty binder); the rest was checked in dark mode.
+
+**Before publishing**
+- The weekly card bots must publish `data/` only (or copy the four new
+  scripts too). Otherwise the next Monday run puts back an older `index.html`
+  and `app.js`, and the feature disappears (§6.3, Phase 0).
+- Ask first; publish through `cache/pages-repo` with the gh CLI, never
+  `search/publish.sh` on this PC.

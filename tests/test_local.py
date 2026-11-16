@@ -40,6 +40,26 @@ class LocalServerTests(unittest.TestCase):
         self.assertIsNone(local_server.static_path("/assets/../../README.md"))
         self.assertEqual(local_server.static_path("/sample/grid.html"), local_server.ROOT / "sample/grid.html")
 
+    def test_every_page_file_is_served_built_and_published(self):
+        # A script or stylesheet the page loads but a list leaves out works on
+        # this PC and breaks on Pages (or the other way round).
+        import re
+        page = (local_server.SEARCH / "index.html").read_text(encoding="utf-8")
+        names = sorted(set(re.findall(r'(?:src|href)="([a-z0-9-]+\.(?:js|css))(?:\?v=\d+)?"', page)))
+        self.assertIn("collection.js", names)
+        build = (local_server.SEARCH / "build_index.py").read_text(encoding="utf-8")
+        publish = (local_server.SEARCH / "publish.sh").read_text(encoding="utf-8")
+        copy_line = next(line for line in publish.splitlines() if line.startswith('cp "$DIST/index.html"'))
+        add_line = next(line for line in publish.splitlines() if line.startswith("git add index.html"))
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(local_server.static_path("/" + name), local_server.SEARCH / name)
+                self.assertTrue((local_server.SEARCH / name).is_file())
+                self.assertIn('"' + name + '"', build)
+                if name != "theme.css":  # copied and added on lines of its own
+                    self.assertIn('"$DIST/' + name + '"', copy_line)
+                    self.assertIn(" " + name + " ", add_line)
+
     def test_invalid_catalog_path_never_fetches(self):
         with patch("local_server.urllib.request.urlopen") as fetch:
             for name in ("../index.json", "https://example.com/index.json", "1-a.json/other", "_etags.json"):

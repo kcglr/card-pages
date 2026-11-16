@@ -126,7 +126,7 @@ class BrowserModuleTests(unittest.TestCase):
         failed = [r for r in results if not r["ok"]]
         if failed:
             self.fail(f"{len(failed)} of {len(results)} failed in {name}:\n\n" +
-                      "\n\n".join(f"✗ {r['name']}\n{r['error']}" for r in failed))
+                      "\n\n".join(f"FAILED: {r['name']}\n{r['error']}" for r in failed))
         return results
 
     def test_files(self):
