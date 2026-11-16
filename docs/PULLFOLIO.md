@@ -1,0 +1,336 @@
+# Pullfolio design and Collectr integration
+
+The search site is called **Pullfolio** (it was CardDex until 2026-11-16; that
+name belongs to another card site). The brand name lives in one place,
+`BRAND` in `search/i18n.js`, plus the static fallbacks in `search/index.html`.
+
+The public search app uses `search/theme.css` on top of the shared card styles.
+Keep `theme.css`, `i18n.js`, `binder.js` and `assets/` alongside `index.html`
+when publishing. Both the catalog builder and search publish script include
+them. The Windows server serves the same files from `search/`.
+
+## Brand and binder assets
+
+No image generator was used for the logo or the favicon. The favicon and the
+logo's card are hand-built pixel art, and the logo's wordmark is the site font
+converted to outlines. The binder textures were generated on 2026-11-16 (Europe/Istanbul)
+with Higgsfield MCP, model `gpt_image_2_6`, quality `high`, and processed
+locally:
+
+| File in `search/assets/` | Use | Source | Processing |
+|---|---|---|---|
+| `pullfolio-logo.svg` | header logo (252×56; 42 px tall on phones, 28 px under 330 px wide) and footer logo (126×28) | `design/logo-font/logo-4c.svg`, built by its `src/build.py` | pixel card on a 4 px grid beside the wordmark in Bricolage Grotesque 800, as outlines |
+| `pullfolio-icon.svg` | favicon | `design/logo-pixel/icon-2.svg`, hand-built | 16×16 pixel grid, crisp edges |
+| `binder-charcoal.webp` | binder fabric under the sprite print (`--fabric`) | Higgsfield `7fd6cf47-1021-4707-92ea-4fddf8e1c662` | black leather tile lifted to charcoal (×1.25 + 28), 512 px WebP, shown at 384 px |
+| `binder-page.webp` | binder pages (`--page-paper`) | Higgsfield `ef931eda-b890-4c0b-b530-dbbc74c07bab` | mirrored 2×2, grain contrast raised 2.4× so it survives compression, 512 px WebP |
+
+The page no longer references the first Higgsfield logo, but it stays in
+`assets/` so the live site keeps serving it:
+- the `pullfolio-logo.webp` sticker (job `424b0321-fc05-48f9-8297-38c05d3d73bb`);
+- the `pullfolio-mark.svg` mark (job `280cdaf8-0031-4aaa-ae66-000d164588f2`).
+
+Its favicon (job `ca25f695-b732-43b1-9852-9964eba9b548`) was replaced by the
+pixel icon and is kept as `design/archive/pullfolio-icon-higgsfield.svg`.
+
+The binder is a zip-around binder printed with pixel sprites: PokeAPI's
+Generation VII box icons (40×30, drawn 1:1 and crisp) in staggered rows.
+Pokémon after #807 have no box icon, so their front sprite is shown smaller
+instead. The rest is CSS in `theme.css`: a darker spine, a zipper (dotted teeth
+on a dark tape) around the other three edges with its pull at the top left, and
+a cream label with a notched pixel frame and a hard shadow. Only the logo uses
+pixel lettering; the label text is in the site font (Bricolage Grotesque).
+
+The front page is that binder, closed, with the search as its name label.
+- **Idle:** every sprite on the cover is a different Pokémon. `COVER_CREW`
+  is all 1,025 in a new random order on every visit, and `planCover()` gives
+  each sprite its own Pokémon whenever there are enough to go round (the idle
+  cover, or a broad search). A narrow search repeats its matches, but never
+  next to themselves. The sprite flips are random too. (`PRINT_CREW`, 40
+  random Pokémon, is only the fabric of a binder before its Pokémon is known.) Every sprite is an `<img>` laid out by `app.js` `layoutCover()`,
+  so each one can be pointed at or clicked for its info card. Now and then one
+  hops.
+- **Label pocket:** the search label sits in a pocket sewn into the cover: a
+  recessed window with a stitched edge, centred between the spine and the
+  zipper. `layoutCover()` leaves out every sprite that would touch the pocket,
+  so the print runs around it and nothing hides under the label. Under the
+  label, the pocket's strip shows the Pokémon in play: its box icon, name,
+  number and card count on a yellow chip, plus a ↵ key cap when Enter would
+  open it. It also shows a hint when idle, "no match" in coral, and the binder
+  opening with a blinking pixel.
+- **Info card:** clicking a sprite opens a card about that Pokémon's trading
+  cards, in the binder's own materials (cream card, notched ink frame). It
+  shows no game stats.
+  - **Contents:**
+    - the Pokémon's in-game sprite on a plate, its number and name, and the
+      year it first appeared on a card;
+    - its first and newest card, each with a thumbnail, the set, the card
+      number, the release date and the card's language;
+    - a bar chart of printings per year, with the busiest year in red;
+    - its card, printing and set counts and a chip per language (ENG, JP, CN);
+    - a red button that opens its binder.
+  - **Sprites:** Pokémon up to #649 use their animated Black and White battle
+    sprite. Later Pokémon have no 2D battle sprite in their games, so they use
+    PokeAPI's default front sprite, falling back to the box icon. `app.js`
+    (`fitPortrait`) measures the drawn part of the first frame and scales the
+    sprite so every Pokémon fills the plate about the same.
+  - **Release dates:** the catalog gives most promo cards their set's start
+    date (a 2023 Pokémon dated 2001 in "Unnumbered Promos"), so the dates and
+    the chart leave out every set with "promo" in its name. They also leave
+    out dates more than a year before the Pokémon's generation came out
+    (`GEN_START`). If that leaves nothing, promos are used, then any dated
+    card. The counts and language chips include every card.
+  - **Placement:** on wide screens the card sits left of the binder, over the
+    dimmed hero text. A yellow cable joins them: an ink edge, a lit edge, a
+    hard shadow and a soft dark band so it reads over the busy print. It
+    leaves the sprite from a square socket (`#dex-jack` in `index.html`) and
+    ends in a plug pushed into the card's edge (`#dex-plug`: a boot, a body
+    with two grip ridges, and prongs that tuck under the card). The plug turns
+    with the cable, so it is drawn the same top and bottom. Pulses in the
+    Pokémon's colour step along it from the sprite to the card. Sprites in
+    the cover's edge columns are half hidden past its edge, so for them the
+    socket sits at the edge, by the half that shows. The sprite hops, glows
+    softly in its own colour (read from the sprite, as for the slider below;
+    the glow sits low, under its feet) and is framed by pixel corner brackets
+    that snap on and tick in and out. Where there is no room on the left (phones and
+    tablets) it sits over the cover, under or above the sprite, and the page
+    scrolls it into view.
+  - **Motion:** the line draws out from the sprite, the card opens from the
+    edge the line meets, and its rows and chart bars follow. Clicking another
+    sprite slides the open card to its new place and swaps its contents.
+  - **Closing:** ×, Escape, clicking elsewhere, clicking the same sprite again
+    or typing in the search all close it.
+  - **Data:** the card loads `data/<pokemon>.json`, the same file the binder
+    uses, so opening the binder from the card needs no second download. While
+    it loads, the card shows placeholder lines. If it fails, the card says
+    the cards can't be loaded.
+- **Typing:** an index card drops from the label with the matches: 6 rows
+  (5 on phones), each with the Pokémon's box icon, its name with the untyped
+  part in bold, and its number and card count. Matches that start with what was
+  typed come first, the ones with the most cards on top, so "ch" lists
+  Charizard, Charmander and Charmeleon. The print changes to the same Pokémon:
+  sprites shrink away and the new ones pop in, in a ripple from the label.
+  Typing a full name prints only that Pokémon. A name with no match greys the
+  print out and the tag says so.
+- **The list and the print are linked:** the yellow row is what Enter opens,
+  and its sprites bob. The arrow keys loop through the rows. Pointing at a row,
+  or at a sprite of a listed Pokémon, moves the yellow row there. The first
+  Escape closes the card and leaves the choice on the pocket's strip, ArrowDown
+  opens it again, and a second Escape clears the field. Leaving the field also
+  closes the card.
+- **Focus:** the label lifts off the cover and its magnifier and caret turn
+  red. There is no browser ring and no line inside the label.
+- **Picking** (Enter, the red button, a row, or the info card's button): every sprite turns
+  into the chosen Pokémon and they all jump. The cover peeks open while the
+  cards load, then the front page is put away and the open binder's cover
+  swings open.
+- **Accessibility:** the field is an ARIA combobox (list autocomplete) and the
+  card is its listbox. The field keeps focus and points at the yellow row with
+  `aria-activedescendant`.
+- **Reduced motion:** the index card appears without dropping, the cover
+  changes without the ripple, jumps or peeks, and the info card and its line
+  appear and close at once, without the draw, the reveal or the slide. The
+  chosen sprite's brackets and glow stay still, the light on the cable stops,
+  and the slider's Pokémon doesn't hop.
+
+On the open binder, `paintSpritePrint()` draws the same icons on a canvas tile
+that is set as `--sprite-print`. In a Pokémon's binder the tile repeats only
+that Pokémon, over the cover that swings open and the binder's edge. Each print
+is the same every time, because the random order is seeded with the Pokémon's
+number. "Find another Pokémon" above the title, or "Find a Pokémon" in the
+top bar, goes back to the cover.
+
+Earlier attempts are kept in `design/`:
+- the red leather texture (job `e3783826-4673-4567-ae0e-7d9d052835fc`);
+- a black leather and gold cover (jobs `c838348a-eb12-44b1-8bf3-c6deead007df` and `50f90a94-9749-4a46-9f81-feab686f02fa`);
+- a glossy teal 90s vinyl cover with official artwork on it (jobs `3384ce07-399d-46be-bee9-25e8ea0396b7` and `2caaaaa9-b4d0-4bee-a310-f1015f98c972`, texture `f4cdac11-add3-446e-a3b9-a71a800f3e31`).
+
+The Pokémon logo, the "Gotta catch 'em all!" slogan and the artwork of official
+binders are The Pokémon Company's trademarks and art, so they are not generated
+or imitated. The site only shows the card images and sprites it uses to identify
+cards.
+
+The prompts ask for no characters, game logos or Poké Balls; Pokémon card
+artwork continues to use the existing catalog sources.
+
+### Logo
+
+The logo in use is option 4c from `design/logo-font/` (chosen 2026-11-16).
+It is the small yellow and red pixel card from the earlier pixel logo, next to
+"Pullfolio" in the site's own font. The letters are cream with a red extrusion
+inside an ink outline. It is 252×56. The card's pixels sit on a 4 px grid, so
+show the logo only at 56, 42 or 28 px tall, and don't rotate it. The favicon is
+still the pixel card (`design/logo-pixel/icon-2.svg`, the same image as
+`icon-4c.svg`).
+
+`design/logo-pixel/` has the earlier all-pixel variants, each with a matching
+favicon:
+1. sticker yellow;
+2. cream label (in use until 2026-11-16);
+3. ink and gold.
+
+`compare.png` shows the three at top-bar size on light and dark backgrounds.
+To switch variants:
+1. Copy `logo-N.svg` to `search/assets/pullfolio-logo.svg`.
+2. Copy `icon-N.svg` to `search/assets/pullfolio-icon.svg`.
+3. Raise the favicon's `?v=` in `index.html`.
+4. For variant 1, which is 77 units wide, set the header and footer `<img>`
+   widths to 308 and 154.
+
+`design/logo-font/` has three more options with the wordmark set in the site's
+font (Bricolage Grotesque 800, converted to outlines, so no font loads):
+- 4a, an ink wordmark on a cream name label (184 px wide at 56 px tall);
+- 4b, cream letters with a red extrusion inside an ink outline (208 px);
+- 4c, the pixel card next to the 4b wordmark (252 px; in use).
+
+Its `compare.png` sets them beside variant 2, and its README covers rebuilding
+them and the font's SIL Open Font License. To switch to one, copy its logo and
+icon in as for the pixel variants, and set the header and footer `<img>` widths
+to its width at 56 and 28 px.
+
+`design/logo-pixel/src/build.py` regenerates all of them. It needs Pillow, so
+run it with the project venv. The 12 Higgsfield logo options rejected
+earlier are in `design/logo-options/`.
+
+`pokemon-hero.webp` (job `a107f38e-1cdc-4d7a-b921-d4955649227d`) and
+`pokeball.svg` belong to the earlier design and are no longer referenced by the
+page. They are still copied by the build and publish scripts so the live site
+keeps serving them.
+
+## Interface
+
+Each Pokémon's printings are filed in a ring binder (`search/binder.js`):
+turning pages, divider-tab language filters, price stickers, a pull-out
+animation into the inspect view, and pointer/touch tilt there.
+
+The language tabs on the binder's top edge filter by language. "All" shows
+every card. Each language tab is a toggle with a tick box, so any mix can be
+picked, for example English and Japanese without Chinese. Picking every
+language, or unticking the last one, goes back to "All". The pick is saved in
+the browser (`localStorage` key `pullfolio.langs`) and applied to the next
+binder for the languages it has. If it has none of them, or exactly those, it
+shows "All".
+
+Above the binder are the sort menu, a variant button and the set field. The
+button and the field open a shelf under the toolbar, an index card in the
+card file's style, that pushes the binder down instead of covering it:
+
+- **Sets:** clicking the field lists every set the Pokémon has a card in,
+  grouped by language in binder-tab order, newest first, each with its year
+  and card count. Typing narrows the list by set name (and still filters the
+  binder by any text, such as a number). Enter or a click picks a set, which
+  fills the field in sticker yellow and closes the shelf. The arrow keys move
+  through the list without turning pages.
+- **Variants:** the button shows only when the Pokémon has more than one
+  variant. It lists them, most cards first, as tick boxes, so several can be
+  picked. The button names the first one and "+n" for the rest.
+- **Counts:** each list counts the cards left by the other filters (language
+  tabs, hidden reverse holos, the other picker) and leaves out anything with
+  no cards. A picked set stays listed so it can be cleared.
+- **Updates:** the lists are worked out from the binder's loaded cards
+  (`setOptions()` and `variantOptions()` in `app.js`) every time they show,
+  so a catalog update changes them with no other step.
+
+The shelf closes with ×, Escape, picking a set, or a click outside the
+toolbar. Focus on the toolbar's fields is a sticker-yellow border, not the
+browser's blue ring.
+
+The page slider under the binder takes the Pokémon's own colour.
+`paintPokemonTheme()` in `app.js` reads it from the Pokémon's box icon: the
+most common hue, ignoring the outline, or grey and white for mostly grey
+Pokémon, lightened to show on the dark page. It sets the colour as
+`--poke-rgb`. The bar is one segment per spread (the dividers show when each
+segment is at least 7 px wide). It fills in that colour up to and including
+the open spread, so it is full on the last one. The thumb is
+the Pokémon itself, cropped from its icon, scaled in whole pixel steps and
+standing on the bar. It faces the way the pages last turned and hops on each
+turn. Before the icon loads, a small cream knob stands in. The site is in
+English and Turkish (`search/i18n.js`); the EN/TR switch is remembered per
+browser, Turkish browsers start in Turkish, and `?lang=tr` or `?lang=en` picks a
+language for a shared link. Reduced-motion preferences disable the cover's
+sprite animations, the page turns, the pull-out, the tilt and smooth scrolling.
+
+### The pulled-out card
+
+Clicking a card pulls it out onto a stage lit in the Pokémon's colour
+(`--poke-rgb`). Beside it is the card's file: a cream card with the notched ink
+frame, the binder's Pokémon sitting on its top edge (the slider's sprite), and
+a header tinted in the same colour. Its colours stay light in dark mode too.
+
+- **Header:** a language tab in the binder-tab colours, the variant, the
+  National Dex number and the card's name.
+- **Price:** one price only, TCGplayer's (market, else mid or lowest listing),
+  on a yellow sticker with the lira beside it, its subtype and the listed
+  low-to-mid range. Cards without one say so. Below it is a row of logo tiles,
+  one per site: TCGplayer (product page or search), eBay (sold listings),
+  PriceCharting and Cardmarket (the exact card once found, a search until
+  then, "Finding the card…" while it looks), and Collectr when a link exists.
+- **Card details:** set and series, number, release date, illustrator, the
+  official rarity, the product a card was first found in, and the catalog's
+  collector's note.
+
+The details come from `search/build_details.py`, which reads the same
+PokéCottage master-set files as the catalog and writes one small file per
+Pokémon to `search/dist/details/<key>.json` (about 8 MB for all 1,025). The site
+fetches a Pokémon's file when its binder opens. PokéCottage sends no CORS
+header, so the browser can't read it directly. Promo sets date many cards with
+the day the set began; the build keeps the day a promo first came out (`d`)
+where the catalog knows it, marks dates right only to the month (`m`), and
+marks a date that is only the set's start (`x`), which the page says as such.
+Re-runs send saved ETags; `--force` rebuilds everything:
+
+```
+.venv\Scripts\python.exe search\build_details.py            # all Pokémon
+.venv\Scripts\python.exe search\build_details.py --only 658-greninja
+```
+
+The site logos in `search/assets/markets/` are each company's own icon,
+downloaded once from its own domain and kept at 64×64:
+
+| File | Source |
+| --- | --- |
+| `tcgplayer.png` | `https://www.tcgplayer.com/favicon.ico` |
+| `ebay.png` | `https://pages.ebay.com/favicon.ico` |
+| `pricecharting.png` | `https://www.pricecharting.com/images/apple-touch-icon.png` |
+| `cardmarket.png` | `https://static.cardmarket.com/img/favicon.ico` |
+| `collectr.png` | `https://getcollectr.com/assets/webclip.png` |
+
+They are used only to name the site each tile links to. The build
+(`build_index.py copy_app`) and `publish.sh` copy the logos and `details/`.
+
+## Scheduled publisher follow-up
+
+On 2026-11-16, the existing scheduled `update live card search` job (commit
+`71a3382`) replaced `index.html` and `app.js` with an older version after the
+CardDex deployment (the site's name before Pullfolio). Commit `90683a3` restored the tested interface while retaining
+the refreshed `data/index.json`. The restored public HTML and JavaScript were
+verified against the deployment checkout.
+
+That scheduler was not found in this Windows project's Scheduled Tasks or local
+Codex automations. Its external source must be updated to use the current app,
+or publish catalog data only, before its next run. The local build and publish
+scripts already include the current theme and assets.
+
+## Collectr prices
+
+Current Collectr entries open the corresponding product page. Numeric prices
+are not fetched from Collectr because an approved API account is not configured.
+
+Request access at https://getcollectr.com/api and describe the public website,
+the intended display of individual card prices, attribution, and links back.
+Ask for approval of that use, subscription pricing, quotas, caching limits,
+product matching documentation, and an approved integration method.
+
+API terms: https://getcollectr.com/api-terms-and-conditions.html
+
+GitHub Pages is static hosting. Do not put an Application Key in frontend code,
+HTML, the repository, or a browser request. Once access is approved, configure a
+server-side service or serverless endpoint with a secret-managed credential.
+Implement caching and attribution according to Collectr's approved terms.
+
+Suggested application message:
+
+> I run https://kcglr.github.io/card-pages/, an independent Pokémon card explorer.
+> I would like approved API access to display Collectr prices on individual card
+> pages with attribution and links back to Collectr. Please confirm public
+> display permission, pricing, request limits, caching rules, and integration
+> documentation.

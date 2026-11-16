@@ -1,0 +1,82 @@
+import json
+import os
+import tempfile
+import unittest
+import urllib.error
+from pathlib import Path
+from unittest.mock import patch
+
+import local_server
+import prices
+import render
+
+
+class WindowsCompatibilityTests(unittest.TestCase):
+    def test_istanbul_date_is_portable(self):
+        self.assertEqual(prices.format_date("2026-11-04T22:30:00Z"), "5 Nov 2026")
+
+    def test_sample_images_resolve_from_json_directory(self):
+        for name in ("sample", "sample_single"):
+            payload = render.load_json(local_server.ROOT / name / "input.json")
+            for card in payload["cards"]:
+                self.assertTrue(Path(card["image"]).is_absolute())
+                self.assertTrue(Path(card["image"]).is_file())
+
+    def test_remote_image_is_not_rewritten(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "input.json"
+            url = "https://example.com/card.jpg"
+            path.write_text(json.dumps({"cards": [{"image": url}]}), encoding="utf-8")
+            self.assertEqual(render.load_json(path)["cards"][0]["image"], url)
+
+
+class LocalServerTests(unittest.TestCase):
+    def test_private_files_and_traversal_are_not_served(self):
+        for path in ("/.venv/pyvenv.cfg", "/prices.py", "/sample/../README.md", "/sample/../sample_single/input.json"):
+            self.assertIsNone(local_server.static_path(path))
+        self.assertEqual(local_server.static_path("/app.js"), local_server.SEARCH / "app.js")
+        for path in ("theme.css", "binder.js", "i18n.js", "assets/pokemon-hero.webp", "assets/pokeball.svg", "assets/pullfolio-logo.webp", "assets/pullfolio-logo.svg", "assets/pullfolio-mark.svg", "assets/pullfolio-icon.svg", "assets/binder-charcoal.webp", "assets/binder-page.webp"):
+            self.assertEqual(local_server.static_path("/" + path), local_server.SEARCH / path)
+        self.assertIsNone(local_server.static_path("/assets/../../README.md"))
+        self.assertEqual(local_server.static_path("/sample/grid.html"), local_server.ROOT / "sample/grid.html")
+
+    def test_invalid_catalog_path_never_fetches(self):
+        with patch("local_server.urllib.request.urlopen") as fetch:
+            for name in ("../index.json", "https://example.com/index.json", "1-a.json/other", "_etags.json"):
+                with self.assertRaises(FileNotFoundError):
+                    local_server.catalog_bytes(name)
+            fetch.assert_not_called()
+
+    def test_fresh_cache_avoids_download(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            body = b'{"species":[]}'
+            (cache / "index.json").write_bytes(body)
+            with patch.object(local_server, "CATALOG_CACHE", cache), patch.object(local_server, "SEARCH", cache / "search"), patch("local_server.urllib.request.urlopen") as fetch:
+                self.assertEqual(local_server.catalog_bytes("index.json"), body)
+                fetch.assert_not_called()
+
+    def test_stale_cache_survives_network_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            body = b'{"cards":[]}'
+            saved = cache / "134-vaporeon.json"
+            saved.write_bytes(body)
+            os.utime(saved, (1, 1))
+            with patch.object(local_server, "CATALOG_CACHE", cache), patch.object(local_server, "SEARCH", cache / "search"), patch("local_server.urllib.request.urlopen", side_effect=urllib.error.URLError("offline")):
+                self.assertEqual(local_server.catalog_bytes(saved.name), body)
+
+    def test_built_catalog_takes_priority(self):
+        with tempfile.TemporaryDirectory() as directory:
+            search = Path(directory)
+            data = search / "dist" / "data"
+            data.mkdir(parents=True)
+            body = b'{"species":[]}'
+            (data / "index.json").write_bytes(body)
+            with patch.object(local_server, "SEARCH", search), patch("local_server.urllib.request.urlopen") as fetch:
+                self.assertEqual(local_server.catalog_bytes("index.json"), body)
+                fetch.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

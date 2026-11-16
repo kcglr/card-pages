@@ -1,0 +1,95 @@
+{
+  "title": "Nami · Manga · OP01-016",
+  "subtitle": "ENG · Raw NM · Premium Booster — The Best",
+  "footer": "USD unless €. eBay sold = 30-day avg, raw NM. TCGplayer = market. JP market and PSA 10 = PriceCharting. 15 Nov 2026.",
+  "cards": [
+    {
+      "image": "images/nami-eng-manga-op01-016.jpg",
+      "name": "Nami",
+      "lang": "ENG",
+      "rarity": "Manga",
+      "headline": "$2,107",
+      "headline_note": "1 sale",
+      "try": "≈ ₺106,300",
+      "prices": [
+        [
+          "PriceCharting",
+          "$1,970",
+          "https://www.pricecharting.com/game/one-piece-romance-dawn/nami-manga-op01-016"
+        ],
+        [
+          "TCGplayer",
+          "$2,044",
+          "https://www.tcgplayer.com/search/one-piece-card-game/product?q=Nami+OP01-016+Manga"
+        ],
+        [
+          "Cardmarket",
+          "€2,252",
+          "https://www.cardmarket.com/en/OnePiece/Products/Search?searchString=Nami+OP01-016+Manga+ENG"
+        ],
+        [
+          "JP market",
+          "$651",
+          "https://www.pricecharting.com/game/one-piece-japanese-romance-dawn/nami-manga-op01-016"
+        ],
+        [
+          "PSA 10",
+          "$2,913",
+          "https://www.pricecharting.com/game/one-piece-romance-dawn/nami-manga-op01-016"
+        ]
+      ],
+      "set": "Premium Booster — The Best · OP01-016",
+      "link": "https://www.pricecharting.com/game/one-piece-romance-dawn/nami-manga-op01-016",
+      "sources": {
+        "pricecharting_url": "https://www.pricecharting.com/game/one-piece-romance-dawn/nami-manga-op01-016",
+        "ebay_sold_url": "https://www.ebay.com/sch/i.html?_nkw=Nami+OP01-016+Manga+ENG&LH_Sold=1&LH_Complete=1",
+        "ebay_url": "https://www.ebay.com/sch/i.html?_nkw=Nami+OP01-016+Manga+ENG",
+        "cardmarket_url": "https://www.cardmarket.com/en/OnePiece/Products/Search?searchString=Nami+OP01-016+Manga+ENG",
+        "tcgplayer_url": "https://www.tcgplayer.com/search/one-piece-card-game/product?q=Nami+OP01-016+Manga",
+        "jp_url": "https://www.pricecharting.com/game/one-piece-japanese-romance-dawn/nami-manga-op01-016"
+      },
+      "markets": [
+        {
+          "name": "eBay sold",
+          "price": "$2,107",
+          "note": "1 sale · 30d",
+          "url": "https://www.ebay.com/sch/i.html?_nkw=Nami+OP01-016+Manga+ENG&LH_Sold=1&LH_Complete=1"
+        },
+        {
+          "name": "PriceCharting",
+          "price": "$1,970",
+          "url": "https://www.pricecharting.com/game/one-piece-romance-dawn/nami-manga-op01-016"
+        },
+        {
+          "name": "TCGplayer",
+          "price": "$2,044",
+          "note": "market",
+          "url": "https://www.tcgplayer.com/search/one-piece-card-game/product?q=Nami+OP01-016+Manga"
+        },
+        {
+          "name": "Cardmarket",
+          "price": "€2,252",
+          "note": "trend",
+          "url": "https://www.cardmarket.com/en/OnePiece/Products/Search?searchString=Nami+OP01-016+Manga+ENG"
+        },
+        {
+          "name": "JP market",
+          "price": "$651",
+          "note": "PriceCharting, ungraded JP",
+          "url": "https://www.pricecharting.com/game/one-piece-japanese-romance-dawn/nami-manga-op01-016"
+        },
+        {
+          "name": "PSA 10",
+          "price": "$2,913",
+          "note": "PriceCharting",
+          "url": "https://www.pricecharting.com/game/one-piece-romance-dawn/nami-manga-op01-016"
+        },
+        {
+          "name": "eBay listings",
+          "price": "—",
+          "url": "https://www.ebay.com/sch/i.html?_nkw=Nami+OP01-016+Manga+ENG"
+        }
+      ]
+    }
+  ]
+}
