@@ -447,3 +447,21 @@ test('the price history goes into backups and merges back', () => {
   assert.deepEqual(core.pricesOn(merged, D(1)), { x: 5, z: 9, y: 2 });
   assert.deepEqual(core.pricesOn(merged, D(2)), { x: 3, z: 9, y: 2 });
 });
+
+test('find its printing: an unmatched copy points at the card picked, and undo puts it back', () => {
+  const data = jungle();
+  const m = new core.Model();
+  const copy = m.add(Object.assign(copyOf(data.cards[4], { qty: 2, note: 'from a pack' }), { unmatched: true }), NOW);
+  const pick = data.cards[3];
+  const r = core.relink(copy, pick, '134-vaporeon', core.pidCounts(data.cards));
+  const moved = m.update(copy.uid, r.fields, LATER);
+  assert.equal(moved.card, pick.id);
+  assert.equal(moved.unmatched, undefined, 'no longer unmatched');
+  assert.deepEqual(moved.moved, [data.cards[4].id]);
+  assert.equal(moved.snap.set, 'Pokémon Jungle');
+  assert.deepEqual([moved.qty, moved.note, moved.added], [2, 'from a pack', copy.added], 'what you typed is kept');
+  const back = m.update(copy.uid, r.undo, LATER);
+  assert.deepEqual([back.card, back.unmatched, back.moved, back.snap], [copy.card, true, undefined, copy.snap]);
+  // Picking the same card it already was adds nothing to `moved`.
+  assert.equal(core.relink(copy, data.cards[4], '', null).fields.moved, undefined);
+});

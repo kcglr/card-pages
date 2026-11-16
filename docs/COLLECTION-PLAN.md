@@ -2,8 +2,9 @@
 
 Status (2026-11-17): the decisions in §7 were all taken as recommended.
 **Phases 0–2 are live** (release r8, 2026-11-16); see §9. **Phase 3 is live**
-(release r9, 2026-11-17); see §10. **Phase 4 is built but not published**
-(2026-11-17); see §11. Phase 5 is still a plan.
+(release r9, 2026-11-17); see §10. **Phase 4 is live** (release r10,
+2026-11-17); see §11. The leftovers (the No price and Graded only chips,
+Find its printing) are live as r11; see §12. Phase 5 is still a plan.
 
 "My binder" is a binder of the cards you own. You add a card from the
 pulled-out card page or straight from a pocket, with how many you have, their
@@ -938,8 +939,8 @@ Built on 2026-11-17 and published the same day as release r9.
 
 ## 11. What was built (Phase 4)
 
-Built on 2026-11-17 and checked in the local preview. **Not committed and
-not published yet.**
+Built on 2026-11-17 and published the same day as release r10 (site commit
+`9a75d14`, source `e4fe27f`).
 
 **Files**
 - `search/collection-core.js` (`?v=3`), all without the DOM, so it's tested
@@ -1052,3 +1053,79 @@ not published yet.**
 - Pull `cache/pages-repo` first, because the weekly catalog job adds
   commits.
 - Ask first, then copy the changed files in and push with the gh CLI.
+
+## 12. What was built (after Phase 4)
+
+Built on 2026-11-17 and published the same day as release r11. These are
+the leftovers from §3, §4.6 and §5 (step 5).
+
+**Files**
+- `search/collection-core.js` (`?v=4`): `relink()`, the fields that point
+  an unmatched copy at the card you picked, plus the fields that undo it.
+- `search/app.js` (`?v=33`):
+  - My binder's three chips and their filters;
+  - the toolbar count in printings;
+  - the card file's no-price note;
+  - "Find its printing": `startRelink()`, the strip and `relinkTap()`.
+- `search/collection.js` (`?v=4`):
+  - the summary's notes as buttons;
+  - **Set my value** and **Find its printing** in the card file.
+- `search/i18n.js` (`?v=13`): 11 new keys in English and Turkish.
+- `search/theme.css` (`?v=26`): the strip and the note links.
+- `search/index.html`: the new version numbers.
+
+**How it works**
+- **My binder's toolbar** has chips:
+  - **Graded only**, shown when you have a graded copy.
+  - **No price**: cards that have neither a market price nor your own
+    value.
+  - **Not in the catalog**, shown while any card is unmatched.
+  - Chips can be combined.
+  - The count says "4 printings", because a pocket is a printing. The
+    summary counts copies ("5 cards").
+- **The summary's notes are links:**
+  - "2 without a price (not counted)" turns on **No price**.
+  - "1 graded at raw price" turns on **Graded only**.
+  - "1 not in the latest catalog" turns on **Not in the catalog**.
+  - Each clears the other filters and scrolls to the binder, like a
+    Breakdown row.
+- **The card file says why there's no price:**
+  - With no TCGplayer product: "TCGplayer doesn't list this printing, so it
+    has no market price."
+  - Otherwise: "TCGplayer has no price for this printing yet."
+- **Set my value:** a copy you own with no price shows "There's no market
+  price for this card, so it isn't counted in your total. **Set my value**".
+  The button opens the edit form with the My value field open and focused.
+- **Find its printing** (§5, step 5), on a card that isn't in the catalog:
+  - It opens the Pokémon's binder, found by Dex number if its name changed.
+  - A sticker strip says "Pick the printing for your Vaporeon (Lost Promo
+    99, Holo). The next card you tap becomes it." It has a Cancel button.
+  - The tap points the copy at that card. The old id is kept in `moved`.
+    Quantity, condition, price paid, dates and note stay as they were.
+  - The undo strip says "Your Vaporeon (Lost Promo 99, Holo) is now
+    Vaporeon · Terastal Gathering 035/187 · Holo." with Undo.
+  - Going to My binder cancels it.
+
+**Where it differs from the plan**
+- **Unmatched cards have no divider page** at the end of My binder. The
+  **Not in the catalog** chip (and the summary's note) shows them instead,
+  without changing how the binder lays out pages.
+- **The strip stays from binder to binder** until a pick or Cancel. If the
+  card was filed under the wrong Pokémon, you can search for the right one.
+
+**Tested**
+- 1 new core test (23 in all): relink, undo, and picking the same card.
+- The whole Python suite passes (60).
+- By hand in the local preview, with a graded copy, a Chinese card without a
+  product and an unmatched copy:
+  - each chip, and two at once;
+  - each note link;
+  - the no-product note;
+  - Set my value, which takes the card out of "without a price";
+  - Find its printing: the strip, a pick, Undo and Cancel;
+  - Turkish;
+  - 375 px width;
+  - no console errors.
+  - The two 404s were the local server's price lookups for the made-up test
+    card.
+- The test cards were removed afterwards.
