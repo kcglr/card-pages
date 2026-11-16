@@ -60,18 +60,21 @@ jobs:
           python -c "import json;print('live species:',json.load(open('site/data/index.json'))['counts'])"
 
       - name: Build catalog (data/)
-        run: python search/build_index.py --out search/dist
+        run: |
+          python search/build_index.py --out search/dist
+          # link builders read every *.json, so give them a copy without _etags.json
+          mkdir -p cache/catalog && find search/dist/data -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} cache/catalog/ \;
 
       - name: Build PriceCharting links
         continue-on-error: true
-        run: python search/build_market_links.py --data search/dist/data --out search/dist/links
+        run: python search/build_market_links.py --data cache/catalog --out search/dist/links
 
       - name: Build Cardmarket links
         continue-on-error: true
         run: |
           mkdir -p cache/cardmarket
           curl -fsSL -o cache/cardmarket/tcgdex-source.zip https://codeload.github.com/tcgdex/cards-database/zip/refs/heads/master
-          python search/build_cardmarket_links.py --data search/dist/data --out search/dist/links
+          python search/build_cardmarket_links.py --data cache/catalog --out search/dist/links
 
       - name: Build card details
         continue-on-error: true
@@ -96,7 +99,9 @@ jobs:
           find search/dist/details -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} site/details/ \;
           cd site
           git add data links details
-          git status --short | tail -n 5
+          git diff --cached --stat | tail -n 3
+          git diff --cached --name-only | cut -d/ -f1 | sort | uniq -c
+          git diff --cached -U0 data/25-pikachu.json | head -c 1500 || true
           echo "changed files: $(git diff --cached --name-only | wc -l)"
 
       - name: Commit and push
