@@ -465,3 +465,34 @@ test('find its printing: an unmatched copy points at the card picked, and undo p
   // Picking the same card it already was adds nothing to `moved`.
   assert.equal(core.relink(copy, data.cards[4], '', null).fields.moved, undefined);
 });
+
+test('replacing the binder with a backup counts the cards it drops as removed, so a sync keeps them gone', () => {
+  const data = jungle();
+  const m = new core.Model();
+  const old = m.add(copyOf(data.cards[0]), NOW);
+  const both = m.add(copyOf(data.cards[1]), NOW);
+  const file = { copies: [Object.assign({}, both)], removed: [] };
+  m.replace(file, LATER);
+  assert.deepEqual(m.doc.copies.map(c => c.uid), [both.uid]);
+  assert.deepEqual(m.doc.removed, [{ uid: old.uid, at: LATER }]);
+  // Another device (or the sync repo) still has the old card: it stays gone.
+  const elsewhere = { copies: [old, both], removed: [] };
+  assert.deepEqual(core.merge(m.doc, elsewhere).copies.map(c => c.uid), [both.uid]);
+});
+
+test('a copy without a uid gets the same one every time the file is read', () => {
+  const row = { card: '134-test-1', species: '134-vaporeon', qty: 1, added: '2026-11-17T08:00:00.000Z', updated: '2026-11-17T08:00:00.000Z' };
+  const text = JSON.stringify({ format: 'pullfolio-collection', version: 1, copies: [row, row, Object.assign({ uid: 'not-a-uid' }, row)] });
+  const one = core.parseFile(text);
+  const two = core.parseFile(text);
+  assert.equal(one.ok, true);
+  const uids = one.doc.copies.map(c => c.uid);
+  assert.equal(uids.length, 3, 'identical rows stay separate copies');
+  assert.equal(new Set(uids).size, 3);
+  assert.deepEqual(two.doc.copies.map(c => c.uid), uids);
+  uids.forEach(u => assert.match(u, /^c_[a-z0-9]{10}$/));
+  const m = new core.Model();
+  m.mergeIn(one.doc);
+  m.mergeIn(two.doc);
+  assert.equal(m.count(), 3, 'reading it twice adds nothing');
+});

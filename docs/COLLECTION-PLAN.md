@@ -4,7 +4,8 @@ Status (2026-11-17): the decisions in §7 were all taken as recommended.
 **Phases 0–2 are live** (release r8, 2026-11-16); see §9. **Phase 3 is live**
 (release r9, 2026-11-17); see §10. **Phase 4 is live** (release r10,
 2026-11-17); see §11. The leftovers (the No price and Graded only chips,
-Find its printing) are live as r11; see §12. Phase 5 is still a plan.
+Find its printing) are live as r11; see §12. **Phase 5 (sync with a private
+GitHub repo) is live** as r12; see §13. 5b, the daily Action, is not built.
 
 "My binder" is a binder of the cards you own. You add a card from the
 pulled-out card page or straight from a pocket, with how many you have, their
@@ -1129,3 +1130,106 @@ the leftovers from §3, §4.6 and §5 (step 5).
   - The two 404s were the local server's price lookups for the made-up test
     card.
 - The test cards were removed afterwards.
+
+## 13. What was built (Phase 5: sync)
+
+Built on 2026-11-17 and published the same day as release r12.
+
+**Files**
+- `search/collection-sync.js` (new, `?v=1`), with no DOM, so it's tested with
+  a stand-in for GitHub:
+  - `parseRepo()` takes `owner/name` or the repo's github.com address;
+    `cleanToken()` checks a token's shape;
+  - `Client`: `check()` (the repo exists, is private and is writable),
+    `read()` and `write()` of `collection.json` through the contents API;
+  - `run()`: one sync (read, merge, write if the repo is behind, start over
+    on a conflict);
+  - `fileText()`: the file, one entry per line, so the repo's history shows
+    which cards changed.
+- `search/collection-core.js` (`?v=5`):
+  - **Replace** now leaves a tombstone for each entry it drops, so the next
+    sync doesn't bring them back;
+  - an entry without a usable `uid` (a hand-edited file) gets the same uid
+    every time the file is read, so syncing it twice doesn't add it twice.
+- `search/collection.js` (`?v=5`): the sync panel, the timers, and the
+  status in the summary card's tools row.
+- `search/i18n.js` (`?v=14`): 34 new keys in English and Turkish.
+- `search/theme.css` (`?v=27`): the panel.
+- `search/index.html`, `local_server.py`, `search/build_index.py` and
+  `search/publish.sh` list the new file.
+
+**How it works**
+- **Sync with GitHub** is a chip in the summary card's tools row, and under
+  the empty binder's help. It opens a panel with three steps:
+  1. Make a private repo, for example `pullfolio-binder` (with a link).
+  2. Make a fine-grained token for only that repo: Contents read and write,
+     1-year expiry (with a link).
+  3. Paste both here.
+- **Connect** checks the repo first:
+  - a repo that isn't private is refused ("Make it private first");
+  - a token that can't write to it says so;
+  - a refused token says it may have expired.
+- **The first sync** merges the repo's binder into this browser's, then
+  writes the result back. A toast says "2 cards came from
+  kcglr/pullfolio-binder."
+- **After that:**
+  - a change goes out 5 seconds after the last one, or at once when the tab
+    is hidden;
+  - opening the site syncs;
+  - **Sync now** reads the repo, and writes only if it's behind;
+  - the status says "Synced 14:05", "Syncing…" or what went wrong;
+  - offline, rate limits and GitHub errors are retried after 2 minutes, and
+    coming back online syncs at once.
+- **The merge** is the backup merge (§2.4): per entry the newer `updated`
+  wins, removals win over older edits, and this browser's settings win.
+- **Conflicts:** writes carry the file's `sha`. If another device saved in
+  between, the sync reads again, merges and writes, up to 4 tries.
+- **The token** is kept in `localStorage` under `pullfolio.sync`, or in
+  `sessionStorage` with "Remember on this device" unticked. It's sent only
+  to `api.github.com`, in the `Authorization` header. It's never in a URL,
+  a backup or `collection.json`. **Disconnect** forgets it here; the cards
+  stay in the browser and in the repo.
+- Each save is a commit, "Pullfolio: 212 cards". "See every version" links
+  to the repo's commits, where any earlier file can be brought back.
+- While sync is working, the 14-day backup reminder stays quiet.
+
+**Where it differs from the plan**
+- **The price history travels inside `collection.json`**, the same way a
+  backup carries it. Every device's daily snapshots end up on every device;
+  on a day both recorded, each browser keeps its own prices.
+- **Public repos are refused.** The plan only said "private repo".
+- **5b, the daily Action, isn't built.** The prices come from
+  `pokecottage-prices.hello-cfb.workers.dev`, a service this site borrows.
+  A daily job from GitHub's servers would be a new kind of traffic to it,
+  so that's a choice for you. With the history now synced, the only gap is
+  days when no device opens the site.
+- The plan's *Backup & sync* panel is two pieces: backups stay as they were,
+  and sync has its own chip.
+
+**Tested**
+- `tests/collection-sync.test.js` (6 tests), against a stand-in for GitHub:
+  - repo names and token shapes;
+  - the file round trip, with Turkish text and an emoji;
+  - the first sync, and a second one that writes nothing;
+  - two devices adding and removing, with prices travelling too;
+  - a third device saving in the middle of a write (the 409 retry);
+  - each error, a file that isn't a binder (nothing changes), and the token
+    never appearing in a URL or the file.
+- 2 new core tests (26 in all): Replace's tombstones, and stable uids for
+  entries without one.
+- The whole Python suite passes.
+- A 30-step browser check in a fresh headless Chrome, with every
+  `api.github.com` request answered by a stand-in, so nothing left the
+  machine:
+  - a repo typed wrong (no request made), a public repo;
+  - connect: 2 cards and a price day came in, the toast, the saved setting;
+  - a new card going out after 5 seconds, "Pullfolio: 3 cards";
+  - Sync now reading only; another device's card arriving;
+  - the save on hiding the tab; the sync on opening the site;
+  - offline and back online;
+  - Turkish, and 375 px with no sideways scroll;
+  - Disconnect (token gone, cards kept, nothing sent after);
+  - "Remember" unticked (session only);
+  - no console errors.
+- **Not tested against the real GitHub**, since that needs your token. The
+  first real connect is the check.
