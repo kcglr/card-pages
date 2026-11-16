@@ -60,6 +60,30 @@ class LocalServerTests(unittest.TestCase):
                     self.assertIn('"$DIST/' + name + '"', copy_line)
                     self.assertIn(" " + name + " ", add_line)
 
+    def test_publish_refuses_without_a_full_catalog(self):
+        # On a PC with no built catalog, search/publish.sh used to replace the
+        # live data/ with an empty folder. It must stop before cloning.
+        import shutil
+        import subprocess
+        bash = shutil.which("bash")
+        if not bash or "system32" in bash.lower():  # WSL's launcher can't read these paths
+            self.skipTest("no Git Bash here")
+        script = (local_server.SEARCH / "publish.sh").as_posix()
+        with tempfile.TemporaryDirectory() as directory:
+            dist = Path(directory)
+            (dist / "index.html").write_text("<!doctype html>", encoding="utf-8")
+            env = dict(os.environ, GH_PAGES_TOKEN="not-a-token")
+            for files in (0, 3):
+                with self.subTest(files=files):
+                    if files:
+                        (dist / "data").mkdir(exist_ok=True)
+                        for i in range(files):
+                            (dist / "data" / f"{i}-x.json").write_text("{}", encoding="utf-8")
+                        (dist / "data" / "index.json").write_text("{}", encoding="utf-8")
+                    run = subprocess.run([bash, script, dist.as_posix()], env=env, capture_output=True, text=True, timeout=60)
+                    self.assertEqual(run.returncode, 1, run.stdout + run.stderr)
+                    self.assertIn("Refusing to publish", run.stderr)
+
     def test_invalid_catalog_path_never_fetches(self):
         with patch("local_server.urllib.request.urlopen") as fetch:
             for name in ("../index.json", "https://example.com/index.json", "1-a.json/other", "_etags.json"):

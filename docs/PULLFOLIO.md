@@ -354,6 +354,14 @@ another machine with a `GH_PAGES_TOKEN`.
 App releases still go through `cache/pages-repo` under your own name. Pull
 first, because the weekly job adds catalog commits.
 
+**`search/publish.sh` now refuses an incomplete catalog (2026-11-17).**
+- It replaces the live `data/` with `search/dist/data`, which doesn't exist on
+  this PC, so running it here would have emptied the site.
+- It now stops before cloning when that folder has no `index.json` or fewer
+  than 1,000 catalog files, and before copying when it has under 90% of the
+  live count.
+- `tests/test_local.py` checks this.
+
 ## Collectr prices
 
 Current Collectr entries open the corresponding product page. Numeric prices

@@ -5,6 +5,16 @@ set -euo pipefail
 [ -n "${GH_PAGES_TOKEN:-}" ] || { echo "GH_PAGES_TOKEN missing" >&2; exit 1; }
 DIST="${1:-/workspace/cardgrid/search/dist}"
 [ -f "$DIST/index.html" ] || { echo "index.html not found in $DIST — run build_index.py first" >&2; exit 1; }
+# `rm -rf data` below replaces the live catalog with $DIST/data. Where no
+# catalog was built (this repo's Windows PC, for one) that folder is missing
+# or partial and the live site would lose every Pokémon, so refuse. The
+# weekly catalog Action (.github/workflows/catalog.yml) publishes data/ now;
+# app-only releases go through a clone of kcglr/card-pages (docs/PULLFOLIO.md).
+CATALOG=$( (find "$DIST/data" -maxdepth 1 -name '*.json' ! -name '_etags.json' 2>/dev/null || true) | wc -l)
+if [ ! -f "$DIST/data/index.json" ] || [ "$CATALOG" -lt 1000 ]; then
+  echo "Refusing to publish: $DIST/data has $CATALOG catalog files, not a full catalog, so the live data/ would be emptied." >&2
+  exit 1
+fi
 REPO=/workspace/cardgrid/pages-repo
 AUTH="Authorization: Basic $(printf 'x-access-token:%s' "$GH_PAGES_TOKEN" | base64 -w0)"
 if [ ! -d "$REPO/.git" ]; then
@@ -12,6 +22,11 @@ if [ ! -d "$REPO/.git" ]; then
 fi
 cd "$REPO"
 git -c http.extraHeader="$AUTH" pull -q --rebase origin main || true
+LIVE=$( (find data -maxdepth 1 -name '*.json' 2>/dev/null || true) | wc -l)
+if [ "$CATALOG" -lt $((LIVE * 9 / 10)) ]; then
+  echo "Refusing to publish: $DIST/data has $CATALOG catalog files and the live site has $LIVE." >&2
+  exit 1
+fi
 # Copy the app and data, leaving existing dated grid HTML files alone.
 cp "$DIST/index.html" "$DIST/app.js" "$DIST/market-links.js" "$DIST/cardmarket-resolver.js" "$DIST/styles.css" "$DIST/card-tilt.js" "$DIST/card-tilt.css" "$DIST/binder.js" "$DIST/i18n.js" "$DIST/price-pick.js" "$DIST/collection-core.js" "$DIST/collection-store.js" "$DIST/collection.js" .
 cp "$DIST/theme.css" .
