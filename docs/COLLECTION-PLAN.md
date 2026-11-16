@@ -2,7 +2,8 @@
 
 Status (2026-11-17): the decisions in §7 were all taken as recommended.
 **Phases 0–2 are live** (release r8, 2026-11-16); see §9. **Phase 3 is live**
-(release r9, 2026-11-17); see §10. Phases 4–5 are still a plan.
+(release r9, 2026-11-17); see §10. **Phase 4 is built but not published**
+(2026-11-17); see §11. Phase 5 is still a plan.
 
 "My binder" is a binder of the cards you own. You add a card from the
 pulled-out card page or straight from a pocket, with how many you have, their
@@ -929,6 +930,123 @@ Built on 2026-11-17 and published the same day as release r9.
   - reduced motion (nothing new animates);
   - Safari and Firefox;
   - light mode.
+
+**Before publishing**
+- Pull `cache/pages-repo` first, because the weekly catalog job adds
+  commits.
+- Ask first, then copy the changed files in and push with the gh CLI.
+
+## 11. What was built (Phase 4)
+
+Built on 2026-11-17 and checked in the local preview. **Not committed and
+not published yet.**
+
+**Files**
+- `search/collection-core.js` (`?v=3`), all without the DOM, so it's tested
+  like the rest:
+  - `breakdown()` by set, language or Pokémon;
+  - the price history: `cleanHistory()`, `recordDay()`, `mergeHistory()`,
+    `pricesOn()` and `shiftDay()`;
+  - the chart and movers: `valueSeries()`, `firstDay()` and `movers()`;
+  - backups: `exportDoc()` writes the history, and `parseFile()` reads it
+    back.
+- `search/collection-store.js` (`?v=2`): `readHistory()` and
+  `writeHistory()`, under the key `history` in the same IndexedDB store.
+- `search/collection.js` (`?v=3`): the three panels on the summary card, the
+  day's record, and the history in backups.
+- `search/app.js` (`?v=32`): records the day's prices once fresh prices
+  load, and `filterMineTo()` for a Breakdown row.
+- `search/i18n.js` (`?v=12`): 25 new keys in English and Turkish.
+- `search/theme.css` (`?v=25`): the panels, rows and bars, the chart and the
+  movers.
+- `search/index.html`: the new version numbers.
+
+**How it works**
+- The summary card has three buttons under the totals: **Breakdown**,
+  **Value over time** and **Top movers**.
+  - One opens at a time, and pressing it again closes it.
+  - Escape closes it too, and focus goes back to the button.
+- **Breakdown (4a):**
+  - By set, by language or by Pokémon.
+  - Each row has the name, cards, value, share and a bar. The biggest is
+    red, the rest sticker yellow.
+  - Sets are grouped under ENG, JP and CN headings.
+  - A click filters My binder to that set, language or Pokémon (the same as
+    the pickers), closes the panel and scrolls to the binder.
+  - Cards without a price count in their row's cards, show "—" when a whole
+    row has none, and are listed under it: "2 without a price (not
+    counted)".
+- **The daily record (4b):**
+  - When My binder's prices load fresh, the day's price per card you own is
+    saved with the day's USD/TRY rate.
+  - One record per day (Istanbul date). A second visit the same day updates
+    it.
+  - Only prices that changed since the record before are stored.
+  - Cached prices from an earlier day are never recorded as today's.
+- **Value over time (4b):**
+  - A step chart: value in sticker yellow on ink, what you paid as a cream
+    dashed line, on the 4 px grid.
+  - Ranges: 30 days, 90 days (the default), 1 year and All.
+  - Each day counts the copies owned by then (date bought, else date added)
+    at that day's prices, so adding cards steps both lines up together.
+  - A copy with your own value counts at that value.
+  - The paid line is there from day one. The value line starts with the
+    first record.
+  - Today has a day-wide slot, so the last step isn't a spike on the edge.
+  - Screen readers get a one-line summary: "On 17 Nov 2026: value $47.91,
+    paid $13."
+- **Top movers (4c):**
+  - 7 days (the default) or 30 days.
+  - Each card's price now is compared with the newest record at least that
+    old.
+  - Ranked by change × quantity: up to 5 risers and 5 fallers, each with a
+    thumbnail, name, set, old → new and the change in $ and %.
+  - Until a record is old enough it says so, with the date records began:
+    "Movers show after a week of prices. Prices saved since 25 Oct 2026."
+
+**Where it differs from the plan**
+- **The chart and movers are in US dollars only.**
+  - The ₺ toggle changes the Breakdown. It doesn't change the chart or the
+    movers.
+  - Each record keeps the day's rate, so a lira chart can be added later.
+- **Backups carry the history.**
+  - Download backup includes it.
+  - Load backup merges it with this browser's history, whether you pick
+    Merge or Replace. On a day both have, this browser's prices win.
+  - The CSV doesn't include it.
+- **Top movers has its own button** next to the other two, rather than
+  living inside Value over time.
+- **Cards you've removed drop out of the past too.** The chart is drawn from
+  the cards you own now.
+- **Not built:** the "Graded only" and "No price" chips, and the clickable
+  "16 without a price" link (§4.6). These are small and can follow.
+
+**Tested**
+- 5 new core tests (22 in all):
+  - the breakdowns add up to the total;
+  - the price history: one record per day, changed prices only, the second
+    visit, partial visits and bad input;
+  - the value and paid series, with copies counted from their date;
+  - movers: the week's wait and the ranking;
+  - the history in backups, and the merge.
+- The whole Python suite passes (60).
+- By hand in the local preview, with 7 test copies and three past days
+  seeded into the history:
+  - today's record saved once prices loaded;
+  - the Breakdown adds up (ENG $36.91 + JP $11 = $47.91);
+  - Breakdown rows filter the binder;
+  - the chart's steps and paid line;
+  - Top movers for 7 days, and the wait message for 30;
+  - focus back on the button after a choice or Escape;
+  - Turkish;
+  - 375 px width with no sideways scroll;
+  - light mode;
+  - no console errors.
+  - The test copies and history were removed afterwards.
+- **Not checked:**
+  - Safari and Firefox;
+  - a real collection over many days. The days before today were seeded by
+    hand.
 
 **Before publishing**
 - Pull `cache/pages-repo` first, because the weekly catalog job adds

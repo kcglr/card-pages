@@ -341,3 +341,109 @@ test('a tag-team card marked in one binder shows as owned in the other', () => {
   assert.equal(back.copy.uid, marked.copy.uid);
   assert.equal(m.qtyFor(rowlet), 0);
 });
+
+// Phase 4: breakdowns, the price history, the chart's lines and top movers.
+const D = n => core.shiftDay('2026-11-01', n);
+
+test('breakdowns by set, language and Pokémon add up to the total, with unpriced cards counted', () => {
+  const data = jungle();
+  const m = new core.Model();
+  m.add(copyOf(data.cards[0], { qty: 2 }), NOW);             // ENG Jungle, $100 each
+  m.add(copyOf(data.cards[1]), NOW);                         // ENG Jungle, $30
+  m.add(copyOf(data.cards[3], { value: 55 }), NOW);          // JP, my value
+  m.add(copyOf(data.cards[4], { qty: 3 }), NOW);             // CN, no price
+  const prices = { '134-base2-12-firstEdition': 100, '134-base2-12-holo': 30 };
+  const priceOf = c => prices[c.card] ? { value: prices[c.card] } : null;
+  const total = core.totals(m.all(), priceOf).value;
+  for (const by of ['set', 'lang', 'pokemon']) {
+    const b = core.breakdown(m.all(), priceOf, by);
+    assert.equal(b.total, total, by);
+    assert.equal(Math.round(b.rows.reduce((s, r) => s + r.value, 0) * 100) / 100, total, by + ' rows add up');
+    assert.equal(b.rows.reduce((s, r) => s + r.cards, 0), 7, by + ' cards');
+    assert.equal(b.unpriced, 3);
+  }
+  const sets = core.breakdown(m.all(), priceOf, 'set');
+  assert.deepEqual(sets.rows.map(r => [r.key, r.cards, r.value, r.unpriced]),
+    [['ENG|Jungle', 3, 230, 0], ['JP|Pokémon Jungle', 1, 55, 0], ['CN|Gem Pack', 3, 0, 3]]);
+  assert.deepEqual(core.breakdown(m.all(), priceOf, 'lang').rows.map(r => r.key), ['ENG', 'JP', 'CN']);
+  assert.deepEqual(core.breakdown(m.all(), priceOf, 'pokemon').rows.map(r => [r.key, r.value]), [['134-vaporeon', 285]]);
+});
+
+test('price history: one record per day, only changed prices, and a second visit updates the day', () => {
+  let h = core.recordDay(null, D(0), { a: 10, b: 5 }, 34.2);
+  h = core.recordDay(h, D(1), { a: 10, b: 6 }, 34.3);
+  assert.deepEqual(h.days.map(d => [d.date, d.prices]), [[D(0), { a: 10, b: 5 }], [D(1), { b: 6 }]]);
+  // Same day again: b back to yesterday's price is dropped, a new price kept.
+  h = core.recordDay(h, D(1), { a: 11, b: 5 }, null);
+  assert.equal(h.days.length, 2);
+  assert.deepEqual(h.days[1], { date: D(1), usdTry: 34.3, prices: { a: 11 } });
+  // A partial visit (b missing) keeps what the first visit saw.
+  h = core.recordDay(h, D(2), { a: 12, b: 7 }, 34.4);
+  h = core.recordDay(h, D(2), { a: 12 }, 34.4);
+  assert.deepEqual(h.days[2].prices, { a: 12, b: 7 });
+  assert.deepEqual(core.pricesOn(h, D(1)), { a: 11, b: 5 });
+  assert.deepEqual(core.pricesOn(h, D(5)), { a: 12, b: 7 });
+  assert.deepEqual(core.pricesOn(h, '2026-10-01'), {});
+  // Bad input is dropped, never stored.
+  const bad = core.cleanHistory({ days: [{ date: '2026-13-40', prices: { a: 1 } }, { date: D(0), prices: { a: -4, b: 'x', ['__proto__']: 3, c: 2 } }, { date: D(0), prices: { d: 1 } }] });
+  assert.deepEqual(bad, { days: [{ date: D(0), usdTry: null, prices: { c: 2 } }] });
+});
+
+test('the value line counts each copy from its date at that day’s prices; the cost line steps on purchases', () => {
+  const data = jungle();
+  const m = new core.Model();
+  m.add(copyOf(data.cards[0], { bought: D(0), paid: { amount: 80, cur: 'USD' } }), NOW);
+  m.add(copyOf(data.cards[1], { qty: 2, bought: D(4), paid: { amount: 20, cur: 'USD' } }), NOW);
+  m.add(copyOf(data.cards[3], { value: 50 }), '2026-11-06T10:00:00.000Z');   // no price paid; counts from D(5)
+  let h = core.recordDay(null, D(1), { '134-base2-12-firstEdition': 100, '134-base2-12-holo': 25 });
+  h = core.recordDay(h, D(5), { '134-base2-12-firstEdition': 110, '134-base2-12-holo': 25 });
+  const s = core.valueSeries(h, m.all(), D(0), D(9));
+  assert.deepEqual(s.value, [{ date: D(1), value: 100 }, { date: D(5), value: 110 + 50 + 50 }]);
+  assert.deepEqual(s.cost, [{ date: D(0), value: 80 }, { date: D(4), value: 120 }]);
+  // A range that starts after the first record starts at its left edge.
+  const later = core.valueSeries(h, m.all(), D(3), D(9));
+  assert.deepEqual(later.value, [{ date: D(3), value: 100 }, { date: D(5), value: 210 }]);
+  assert.deepEqual(later.cost, [{ date: D(3), value: 80 }, { date: D(4), value: 120 }]);
+  assert.equal(core.firstDay(h, m.all()), D(0));
+  assert.deepEqual(core.valueSeries(null, [], D(0), D(1)), { value: [], cost: [{ date: D(0), value: 0 }] });
+});
+
+test('top movers wait for a week of prices, then rank by change × quantity', () => {
+  let h = core.recordDay(null, D(0), { a: 10, b: 10, c: 10, d: 4 });
+  const now = [{ id: 'a', now: 12, qty: 1 }, { id: 'b', now: 11, qty: 5 }, { id: 'c', now: 7, qty: 1 }, { id: 'd', now: 0, qty: 1 }, { id: 'e', now: 9, qty: 1 }];
+  assert.deepEqual(core.movers(h, now, D(6), 7), { ready: false, first: D(0) });
+  const week = core.movers(h, now, D(7), 7);
+  assert.equal(week.ready, true);
+  assert.equal(week.since, D(0));
+  assert.deepEqual(week.up.map(x => [x.id, x.change]), [['b', 5], ['a', 2]]);
+  assert.deepEqual(week.down.map(x => [x.id, x.change, Math.round(x.pct * 100)]), [['c', -3, -30]]);
+  // The nearest saved day at least a week old is the one compared with.
+  h = core.recordDay(h, D(3), { a: 11 });
+  h = core.recordDay(h, D(9), { a: 30 });
+  assert.equal(core.movers(h, now, D(10), 7).since, D(3));
+  assert.deepEqual(core.movers(h, now, D(10), 7).up.map(x => [x.id, x.change]), [['b', 5], ['a', 1]]);
+  assert.equal(core.movers(h, now, D(10), 30).ready, false);
+  assert.equal(core.movers(h, now, D(40), 30).since, D(9));
+  assert.equal(core.movers(h, now, D(7), 7, 1).up.length, 1);
+});
+
+test('the price history goes into backups and merges back', () => {
+  const data = jungle();
+  const m = new core.Model();
+  m.add(copyOf(data.cards[0]), NOW);
+  let mine = core.recordDay(null, D(0), { x: 1, y: 2 });
+  mine = core.recordDay(mine, D(2), { x: 3, y: 2 });
+  const file = JSON.stringify(core.exportDoc(m.doc, LATER, mine));
+  const back = core.parseFile(file);
+  assert.equal(back.ok, true);
+  assert.deepEqual(back.history, mine);
+  assert.equal(core.parseFile(JSON.stringify(core.exportDoc(m.doc, LATER))).history, null);
+  // Another device saw day 1 and day 2; on day 2 this browser's price wins.
+  let theirs = core.recordDay(null, D(1), { x: 5, z: 9 });
+  theirs = core.recordDay(theirs, D(2), { x: 4 });
+  const merged = core.mergeHistory(mine, theirs);
+  assert.deepEqual(merged.days.map(d => d.date), [D(0), D(1), D(2)]);
+  assert.deepEqual(core.pricesOn(merged, D(0)), { x: 1, y: 2 });
+  assert.deepEqual(core.pricesOn(merged, D(1)), { x: 5, z: 9, y: 2 });
+  assert.deepEqual(core.pricesOn(merged, D(2)), { x: 3, z: 9, y: 2 });
+});
