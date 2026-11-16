@@ -1133,7 +1133,8 @@ the leftovers from §3, §4.6 and §5 (step 5).
 
 ## 13. What was built (Phase 5: sync)
 
-Built on 2026-11-17 and published the same day as release r12.
+Built on 2026-11-17 and published the same day as release r12 (site commit
+`020d28c`, source `9bcac1f`).
 
 **Files**
 - `search/collection-sync.js` (new, `?v=1`), with no DOM, so it's tested with
