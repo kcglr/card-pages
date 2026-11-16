@@ -330,10 +330,29 @@ CardDex deployment (the site's name before Pullfolio). Commit `90683a3` restored
 the refreshed `data/index.json`. The restored public HTML and JavaScript were
 verified against the deployment checkout.
 
-That scheduler was not found in this Windows project's Scheduled Tasks or local
-Codex automations. Its external source must be updated to use the current app,
-or publish catalog data only, before its next run. The local build and publish
-scripts already include the current theme and assets.
+That scheduler was never found on this PC (not in Scheduled Tasks, not a
+Claude routine). It ran `search/publish.sh` from `/workspace/cardgrid` on
+another machine with a `GH_PAGES_TOKEN`.
+
+**Resolved 2026-11-16.** The old job has been replaced, in three steps:
+
+- **Guard, as a stopgap.** `.github/workflows/card-bots-guard.yml` went into
+  kcglr/card-pages (`aaaa6d7`).
+  - After each "card bots" push, it put every file outside `data/` back.
+  - It was tested with a fake bots commit (`a87caed`), which it undid in
+    `cf411a7`.
+- **New weekly job.** The catalog is now refreshed by
+  `.github/workflows/catalog.yml` in this repo (kcglr/card-pages-project),
+  Mondays 02:00 UTC (05:00 Istanbul).
+  - It rebuilds `data/`, `links/` and `details/` and pushes only those folders
+    to kcglr/card-pages, as "Pullfolio catalog".
+  - It uses the `PAGES_TOKEN` secret. The first live run was `267a9e2`.
+  - It never touches the app files.
+- **Old bot retired.** The user revoked the old `GH_PAGES_TOKEN`, and the guard
+  was deleted (`5570fbd`).
+
+App releases still go through `cache/pages-repo` under your own name. Pull
+first, because the weekly job adds catalog commits.
 
 ## Collectr prices
 

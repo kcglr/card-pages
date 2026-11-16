@@ -1,8 +1,8 @@
 # My collection: plan
 
-Status (2026-11-16): the decisions in §7 were all taken as recommended.
-**Phases 0–2 are built** in the source but **not published**; what was built
-and where it differs from this plan is in §9. Phases 3–5 are still a plan.
+Status (2026-11-17): the decisions in §7 were all taken as recommended.
+**Phases 0–2 are live** (release r8, 2026-11-16); see §9. **Phase 3 is live**
+(release r9, 2026-11-17); see §10. Phases 4–5 are still a plan.
 
 "My binder" is a binder of the cards you own. You add a card from the
 pulled-out card page or straight from a pocket, with how many you have, their
@@ -793,7 +793,7 @@ The first four shape the build. The rest are smaller and have safe defaults.
 
 ## 9. What was built (Phases 0–2)
 
-Built on 2026-11-16, in the source only. Nothing is published yet.
+Built on 2026-11-16 and published the same day as release r8.
 
 **Files**
 - New: `search/collection-core.js` (logic, no DOM), `search/collection-store.js`
@@ -846,5 +846,91 @@ Built on 2026-11-16, in the source only. Nothing is published yet.
 - The weekly card bots must publish `data/` only (or copy the four new
   scripts too). Otherwise the next Monday run puts back an older `index.html`
   and `app.js`, and the feature disappears (§6.3, Phase 0).
+  - Done 2026-11-16: the old job was retired (its token revoked). The new
+    weekly job, `.github/workflows/catalog.yml`, publishes `data/`,
+    `links/` and `details/` only.
+  - See "Scheduled publisher follow-up" in `docs/PULLFOLIO.md`.
 - Ask first; publish through `cache/pages-repo` with the gh CLI, never
   `search/publish.sh` on this PC.
+
+## 10. What was built (Phase 3)
+
+Built on 2026-11-17 and published the same day as release r9.
+
+**Files**
+- `search/collection-core.js`: `isBare()`, `tapAction()`, `quickCopy()` and
+  `progress()`, with no DOM, so they're tested like the rest.
+- `search/app.js` (`?v=31`): the three chips, the tap in collect mode
+  (`pickPocket()` and `collectTap()`), the Owned and Missing filter in
+  `passes()`, and the progress line (`renderProgress()`).
+- `search/binder.js` (`?v=14`): `aria-pressed` on pockets while marking.
+- `search/collection.js` (`?v=2`): the undo strip's button can carry another
+  label ("Pull it out").
+- `search/i18n.js` (`?v=11`): 8 new keys in English and Turkish.
+- `search/theme.css` (`?v=24`): the chip, the grey pockets and the progress bar.
+- `search/index.html`: the new version numbers. `collection-core.js` is now
+  `?v=2`.
+
+**How it works**
+- In each Pokémon's binder the toolbar has **Mark cards I own**, then
+  **Owned** and **Missing**, then "Hide reverse holo" where it applies.
+- **Mark cards I own:**
+  - While it's on, the chip turns sticker yellow, and pockets you don't own
+    go grey so the page reads as a checklist.
+  - A tap adds one ungraded Near Mint copy, filed under the binder it was
+    tapped in. A second tap takes it back. Both show the undo strip with the
+    printing, e.g. "Added Vaporeon · Jungle 12/64 · Holo to your binder."
+  - Enter and Space do the same on a focused pocket, which then carries
+    `aria-pressed`.
+- **Owned** and **Missing** filter the binder, one at a time. A second press
+  clears it. A card marked while Missing is on stays in its pocket until the
+  binder is next filtered, so the page doesn't jump.
+- **The progress line:** "You own 62 of 180 printings (34%)" in the header,
+  with a bar in the Pokémon's colour.
+  - It counts the printings shown under the other filters (languages,
+    set, variant, reverse holos), so with ENG ticked it's the English set.
+  - It shows once you own any of them, or while marking.
+  - The percentage is at least 1 once you own any, and 100 only for a
+    full set.
+
+**Where it differs from the plan**
+- **Collect mode isn't remembered between visits.** It stays on as you go
+  from one Pokémon's binder to the next, and a reload turns it off. That way
+  a later visit can't mark a card you only meant to look at.
+- **More is protected from a tap than the plan said.** A tap removes only a
+  single copy that has nothing typed in. That means quantity 1, ungraded Near
+  Mint, and no price paid, date, own value or note.
+  - Anything else is kept, and the strip says why.
+  - "This card has details, so a tap won't remove it", or "You have 3
+    copies, so a tap won't remove them".
+  - The strip's button **Pull it out** opens the card to edit it.
+- **The grey pockets** while marking weren't in the plan.
+- **None of this appears in My binder**, where every card is already yours.
+
+**Tested**
+- 4 new core tests (17 in all):
+  - tap, tap again and undo both ways;
+  - every kind of protected copy, and several copies;
+  - progress with and without a language filter, including the 1% and 100%
+    edges;
+  - a tag-team card marked in Rowlet's binder showing as owned in
+    Exeggutor's, counted once, and unmarked from there.
+- The whole Python suite passes (60).
+- By hand in the local preview, on Vaporeon's binder:
+  - marking, unmarking and undo;
+  - a copy with a price kept, and "Pull it out" opening it;
+  - Owned and Missing, and marking under Missing (the page didn't move);
+  - progress with ENG ticked;
+  - Enter and Space on a focused pocket;
+  - Turkish, and 375 px width with no sideways scroll;
+  - My binder unchanged.
+  - No console errors.
+- **Not checked:**
+  - reduced motion (nothing new animates);
+  - Safari and Firefox;
+  - light mode.
+
+**Before publishing**
+- Pull `cache/pages-repo` first, because the weekly catalog job adds
+  commits.
+- Ask first, then copy the changed files in and push with the gh CLI.

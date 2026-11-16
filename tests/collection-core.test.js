@@ -237,3 +237,107 @@ test('the CSV has one row per entry and defuses formulas', () => {
   assert.match(lines[1], /^134-base2-12-firstEdition,134-vaporeon,Vaporeon,ENG,Jungle,12\/64,1st Edition,2,NM,/);
   assert.match(lines[1], /"'=HYPERLINK\(""x""\)"/);
 });
+
+// Collect mode (§1.3 of the plan): what one tap on a pocket does.
+function tap(m, card, species, now) {
+  const step = core.tapAction(m.copiesFor(card));
+  if (step.action === 'add') return { step, copy: m.add(core.quickCopy(card, species, core.pidCounts(jungle().cards)), now) };
+  if (step.action === 'remove') return { step, copy: m.remove(step.uid, now) };
+  return { step };
+}
+
+test('collect mode: a tap adds one plain copy, a second tap takes it back, and both undo', () => {
+  const data = jungle();
+  const m = new core.Model();
+  const first = tap(m, data.cards[0], data.key, NOW);
+  assert.equal(first.step.action, 'add');
+  assert.equal(m.qtyFor(data.cards[0]), 1);
+  assert.deepEqual(first.copy.cond, { kind: 'raw', grade: 'NM' });
+  assert.equal(first.copy.paid, null);
+  assert.equal(first.copy.species, '134-vaporeon');
+  assert.equal(first.copy.snap.variant, '1st Edition');
+  assert.equal(first.copy.snap.pidUnique, false);
+  // Undo of the add: the copy goes, leaving a tombstone for a sync.
+  m.remove(first.copy.uid, LATER);
+  assert.equal(m.qtyFor(data.cards[0]), 0);
+  assert.deepEqual(m.doc.removed.map(r => r.uid), [first.copy.uid]);
+  // Tap, then tap again: the second takes the mark back.
+  tap(m, data.cards[1], data.key, NOW);
+  const second = tap(m, data.cards[1], data.key, LATER);
+  assert.equal(second.step.action, 'remove');
+  assert.equal(m.qtyFor(data.cards[1]), 0);
+  // Undo of that removal brings back the same entry.
+  m.restore(second.copy, LATER);
+  assert.equal(m.qtyFor(data.cards[1]), 1);
+  assert.equal(m.all()[0].uid, second.copy.uid);
+  assert.equal(m.doc.removed.some(r => r.uid === second.copy.uid), false);
+});
+
+test('collect mode: a copy with details, or more than one copy, is never removed by a tap', () => {
+  const data = jungle();
+  const card = data.cards[0];
+  const details = [
+    { paid: { amount: 40, cur: 'USD' } },
+    { bought: '2026-01-02' },
+    { cond: { kind: 'graded', by: 'PSA', grade: '9' } },
+    { cond: { kind: 'raw', grade: 'LP' } },
+    { value: 80 },
+    { note: 'from my first pack' }
+  ];
+  details.forEach(extra => {
+    const m = new core.Model();
+    m.add(copyOf(card, extra), NOW);
+    const result = tap(m, card, data.key, LATER);
+    assert.deepEqual(result.step, { action: 'keep', why: 'details', qty: 1 }, JSON.stringify(extra));
+    assert.equal(m.qtyFor(card), 1);
+  });
+  const many = new core.Model();
+  many.add(copyOf(card, { qty: 3 }), NOW);
+  assert.deepEqual(tap(many, card, data.key, LATER).step, { action: 'keep', why: 'many', qty: 3 });
+  const two = new core.Model();
+  two.add(copyOf(card), NOW);
+  two.add(copyOf(card), NOW);
+  assert.deepEqual(tap(two, card, data.key, LATER).step, { action: 'keep', why: 'many', qty: 2 });
+  assert.equal(two.qtyFor(card), 2);
+});
+
+test('progress counts the printings shown, so a language filter gives that master set', () => {
+  const data = jungle();
+  const m = new core.Model();
+  assert.deepEqual(core.progress(data.cards, m), { owned: 0, total: 5, pct: 0 });
+  m.add(copyOf(data.cards[0]), NOW);
+  m.add(copyOf(data.cards[3]), NOW);
+  assert.deepEqual(core.progress(data.cards, m), { owned: 2, total: 5, pct: 40 });
+  const eng = data.cards.filter(c => c.lang === 'ENG');
+  assert.deepEqual(core.progress(eng, m), { owned: 1, total: 3, pct: 33 });
+  const jp = data.cards.filter(c => c.lang === 'JP');
+  assert.deepEqual(core.progress(jp, m), { owned: 1, total: 1, pct: 100 });
+  assert.deepEqual(core.progress([], m), { owned: 0, total: 0, pct: 0 });
+  // Owning any shows at least 1%; only a full set shows 100%.
+  const big = Array.from({ length: 300 }, (_, i) => ({ ...data.cards[1], id: 'big-' + i, cardNumber: String(i), productId: '' }));
+  const one = new core.Model();
+  one.add(copyOf(big[0]), NOW);
+  assert.equal(core.progress(big, one).pct, 1);
+  big.slice(1).forEach(c => one.add(copyOf(c), NOW));
+  assert.equal(core.progress(big.slice(0, 299).concat([{ ...big[0], id: 'missing' , cardNumber: 'x' }]), one).pct, 99);
+  assert.equal(core.progress(big, one).pct, 100);
+});
+
+test('a tag-team card marked in one binder shows as owned in the other', () => {
+  // Rowlet & Alolan Exeggutor-GX is filed under both Pokémon, with two ids.
+  const base = { name: 'Rowlet & Alolan Exeggutor-GX', lang: 'ENG', set: 'Unified Minds · 214/236', setName: 'Unified Minds',
+    cardNumber: '214/236', variant: 'Holo', rarity: 'Holo', released: '2019-08-02', image: IMG, productId: '196930' };
+  const rowlet = { ...base, id: '722-sm11-214-holo', species: '722-rowlet' };
+  const exeggutor = { ...base, id: '103-sm11-214-holo', species: '103-exeggutor' };
+  const m = new core.Model();
+  const marked = tap(m, rowlet, '722-rowlet', NOW);
+  assert.equal(marked.step.action, 'add');
+  assert.equal(m.qtyFor(exeggutor), 1);
+  assert.deepEqual(core.progress([exeggutor], m), { owned: 1, total: 1, pct: 100 });
+  assert.equal(m.count(), 1, 'counted once');
+  // A tap in Exeggutor's binder sees the same copy and takes it back.
+  const back = tap(m, exeggutor, '103-exeggutor', LATER);
+  assert.equal(back.step.action, 'remove');
+  assert.equal(back.copy.uid, marked.copy.uid);
+  assert.equal(m.qtyFor(rowlet), 0);
+});
