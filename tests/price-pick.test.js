@@ -36,6 +36,53 @@ test('a reverse holo without a reverse row is unpriced unless the product is its
   assert.equal(pick.price(card, sample['576650'], true).value, 57.74);
 });
 
+// Base Set Shadowless Charizard (106999), as the price service sent it on
+// 2026-11-17: one $100,000 "1st Edition Holofoil" listing, which is also the
+// payload's `preferred` row, beside the card's real "Unlimited Holofoil" price.
+const zero = { lowPrice: 0, midPrice: 0, highPrice: 0, marketPrice: 0, directLowPrice: 0 };
+const charizardFirst = { productId: 106999, subTypeName: '1st Edition Holofoil', lowPrice: 100000, midPrice: 100000, highPrice: 100000, marketPrice: 0, directLowPrice: 0 };
+const charizardRows = [
+  { productId: 106999, subTypeName: 'Normal', ...zero },
+  { productId: 106999, subTypeName: 'Holofoil', ...zero },
+  { productId: 106999, subTypeName: 'Reverse Holofoil', ...zero },
+  { productId: 106999, subTypeName: '1st Edition', ...zero },
+  charizardFirst,
+  { productId: 106999, subTypeName: 'Unlimited Holofoil', lowPrice: 3187, midPrice: 5750, highPrice: 10000, marketPrice: 2172.24, directLowPrice: 0 },
+  { productId: 106999, subTypeName: 'Unlimited', ...zero }
+];
+const charizard = { productId: 106999, prices: charizardRows, preferred: charizardFirst };
+const shadowless = { id: '6-base1-4-shadowless', name: 'Charizard', lang: 'ENG', variant: '2nd Print (Shadowless)', rarity: '2nd Print (Shadowless)', productId: '106999' };
+
+test('Shadowless Charizard takes Unlimited Holofoil, not the $100,000 1st Edition listing', () => {
+  assert.deepEqual(pick.price(shadowless, charizard, true), { headline: '$2,172.24', value: 2172.24, subtype: 'Unlimited Holofoil', kind: 'market', range: '' });
+  // price-history.js passes today's rows without a `preferred` row.
+  assert.equal(pick.pickPriceRow(shadowless, { prices: charizardRows }, true).subTypeName, 'Unlimited Holofoil');
+});
+
+test('a card that asks for 1st Edition still takes the 1st Edition row', () => {
+  const card = { ...shadowless, variant: '1st Edition (Shadowless)', rarity: '1st Edition (Shadowless)' };
+  const price = pick.price(card, charizard, true);
+  assert.deepEqual([price.subtype, price.headline, price.kind], ['1st Edition Holofoil', '$100,000', 'mid']);
+});
+
+test('a 1st Edition or reverse row stands in only when no other row has a price', () => {
+  const firstOnly = { prices: charizardRows.map((r) => (r.subTypeName === 'Unlimited Holofoil' ? { ...r, ...zero } : r)), preferred: charizardFirst };
+  assert.equal(pick.price(shadowless, firstOnly, true).subtype, '1st Edition Holofoil');
+  assert.equal(pick.price(shadowless, firstOnly, false), null);
+
+  const reverse = { subTypeName: 'Reverse Holofoil', marketPrice: 9 };
+  const holo = { subTypeName: 'Holofoil', marketPrice: 4 };
+  const plain = { name: 'X', variant: 'Standard', rarity: 'Common' };
+  assert.equal(pick.price(plain, { prices: [reverse, holo], preferred: reverse }, true).subtype, 'Holofoil');
+  assert.equal(pick.price(plain, { prices: [reverse], preferred: reverse }, true).subtype, 'Reverse Holofoil');
+});
+
+test('a reverse holo with no priced reverse row skips a 1st Edition row', () => {
+  const card = { name: 'X', variant: 'Reverse Holo', rarity: 'Reverse Holo' };
+  const rows = [{ subTypeName: 'Reverse Holofoil' }, { subTypeName: '1st Edition Holofoil', marketPrice: 80 }, { subTypeName: 'Holofoil', marketPrice: 5 }];
+  assert.equal(pick.price(card, { prices: rows }, true).subtype, 'Holofoil');
+});
+
 test('market price first, then mid, then the lowest listing', () => {
   const rows = (row) => ({ prices: [Object.assign({ subTypeName: 'Normal' }, row)] });
   const card = { name: 'X', variant: 'Standard' };
