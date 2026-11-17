@@ -19,7 +19,8 @@
 --    user_id     the person's sign-in. Deleting the sign-in deletes the
 --                binder with it (on delete cascade).
 --    doc         the binder file: the same one the GitHub sync writes and a
---                backup holds (format "pullfolio-collection").
+--                backup holds (format "pullfolio-collection"). After
+--                "Delete my data", a mark with no cards instead (part 5).
 --    version     goes up by one with every save. It plays the part of
 --                GitHub's file sha: a save names the version it started from.
 --    updated_at  when it was last saved.
@@ -153,8 +154,24 @@ comment on function public.save_binder(jsonb, bigint) is
 
 
 -- ---------------------------------------------------------------------------
--- 5. delete_my_binder(): removes the caller's row, for "Delete my data" in
---    the account panel. Returns true if there was a row to delete.
+-- 5. delete_my_binder(): "Delete my data" in the account panel.
+--
+--    It doesn't remove the row. It replaces the binder with a mark that
+--    holds no cards:
+--
+--      { "format": "pullfolio-collection", "version": 1,
+--        "deletedAt": "<when>", "cleared": <the row's new version> }
+--
+--    and raises the version by one. That is what stops the person's other
+--    devices. Each device remembers the version it last synced at. One that
+--    synced before the mark finds "cleared" above that, so it clears its own
+--    copy and signs out instead of uploading the binder again
+--    (search/collection-supabase.js). A device that never synced this
+--    account reads the mark as "no binder yet", and its first save replaces
+--    the mark, carrying "cleared" along so that older devices still know.
+--
+--    With no row yet, it adds the mark at version 1. Returns true if there
+--    was a binder (not already a mark) to delete.
 --
 --    The sign-in itself (auth.users) can only be deleted with the service
 --    key, so deleting the whole account needs a small server-side function
@@ -163,31 +180,73 @@ comment on function public.save_binder(jsonb, bigint) is
 -- ---------------------------------------------------------------------------
 create or replace function public.delete_my_binder()
 returns boolean
-language sql
+language plpgsql
 security invoker
 set search_path = ''
 as $$
-  with gone as (
-    delete from public.binders
-     where user_id = (select auth.uid())
-    returning 1
-  )
-  select exists (select 1 from gone);
+declare
+  me  uuid := auth.uid();
+  had boolean;
+begin
+  if me is null then
+    raise exception 'sign in first' using errcode = '42501';
+  end if;
+  select b.doc ? 'copies' into had
+    from public.binders as b
+   where b.user_id = me;
+
+  insert into public.binders as b (user_id, doc, version, updated_at)
+  values (me,
+          jsonb_build_object('format', 'pullfolio-collection', 'version', 1,
+                             'deletedAt', to_jsonb(now()), 'cleared', 1),
+          1, now())
+  on conflict (user_id) do update
+     set doc = jsonb_build_object('format', 'pullfolio-collection', 'version', 1,
+                                  'deletedAt', to_jsonb(now()), 'cleared', b.version + 1),
+         version = b.version + 1,
+         updated_at = now();
+
+  return coalesce(had, false);
+end;
 $$;
 
 comment on function public.delete_my_binder() is
-  'Deletes the caller''s binder row. Returns true if there was one.';
+  'Replaces the caller''s binder with a deletion mark (no cards) and raises its version, so other devices stop. Returns true if there was a binder.';
 
 
 -- ---------------------------------------------------------------------------
--- 6. Only signed-in people may call the two functions. Postgres lets
+-- 5b. ping(): answers "pong" and touches nothing. A free project pauses
+--     after a week without use. A daily GitHub Action
+--     (.github/workflows/keepalive.yml) calls this with only the public key,
+--     so the project stays awake even in a week nobody opens the site.
+-- ---------------------------------------------------------------------------
+create or replace function public.ping()
+returns text
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select 'pong'::text;
+$$;
+
+comment on function public.ping() is
+  'Keep-alive for the free plan. Touches no table.';
+
+
+-- ---------------------------------------------------------------------------
+-- 6. Only signed-in people may call the two binder functions. Postgres lets
 --    everyone (PUBLIC) run a new function, and Supabase adds anon as well.
+--    ping() is the one thing visitors (anon) may call.
 -- ---------------------------------------------------------------------------
 revoke all on function public.save_binder(jsonb, bigint) from public, anon;
 grant execute on function public.save_binder(jsonb, bigint) to authenticated;
 
 revoke all on function public.delete_my_binder() from public, anon;
 grant execute on function public.delete_my_binder() to authenticated;
+
+revoke all on function public.ping() from public;
+grant execute on function public.ping() to anon, authenticated;
 
 
 -- ---------------------------------------------------------------------------

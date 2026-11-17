@@ -119,8 +119,11 @@ function fakeSupabase(opts) {
     }
     if (init.method === 'POST' && route === '/rest/v1/rpc/delete_my_binder') {
       if (!uid) return answer(401, { code: '42501', message: 'permission denied for function delete_my_binder' });
-      const had = !!sb.rows[uid];
-      delete sb.rows[uid];
+      // As in schema.sql: the binder becomes a mark with no cards, one version up.
+      const row = sb.rows[uid];
+      const had = !!row && Array.isArray(row.doc.copies);
+      const version = row ? row.version + 1 : 1;
+      sb.rows[uid] = { doc: jsonb({ format: 'pullfolio-collection', version: 1, deletedAt: '2026-11-17T18:00:00.000000+00:00', cleared: version }), version, updated_at: new Date().toISOString() };
       return answer(200, had);
     }
     return answer(404, { code: 'PGRST202', message: 'Could not find the function' });
@@ -130,16 +133,18 @@ function fakeSupabase(opts) {
 }
 
 // One browser of one person: their binder, saved prices, sign-in and sync.
+// Like the page, it remembers the version it last synced at (seen).
 function device(sb, uid) {
-  const d = { model: new core.Model(), history: null, takes: 0, token: tokenFor(uid), asked: [] };
-  d.client = new supa.Client({ url: PROJECT, anonKey: ANON }, refused => { d.asked.push(refused); return d.token; }, sb.fetch);
+  const d = { model: new core.Model(), history: null, takes: 0, token: tokenFor(uid), asked: [], seen: 0 };
+  d.client = new supa.Client({ url: PROJECT, anonKey: ANON }, refused => { d.asked.push(refused); return d.token; }, (url, init) => sb.fetch(url, init));
+  d.client.seen = () => d.seen;
   d.local = () => ({ doc: d.model.doc, history: d.history });
   d.take = (doc, history) => {
     d.takes++;
     if (sync.changes(d.model.doc, doc)) d.model.mergeIn(doc);
     if (history) d.history = core.mergeHistory(d.history, history);
   };
-  d.sync = () => sync.run(d.client, d.local, d.take);
+  d.sync = () => sync.run(d.client, d.local, d.take).then(r => { d.seen = Number(r.sha); return r; });
   d.cards = () => d.model.doc.copies.map(c => c.card).sort();
   return d;
 }
@@ -197,7 +202,7 @@ test('the first save inserts; a sync with nothing new writes nothing; a change s
   assert.equal(JSON.parse(sb.calls.filter(c => c.url.endsWith('/rpc/save_binder')).pop().body).expected_version, 1);
 });
 
-test('saved prices come back from the row in a steady order, so an unchanged binder isn\'t saved again', async () => {
+test('saved daily prices stay on the device: never sent to the account, never taken from it', async () => {
   const sb = fakeSupabase();
   const a = device(sb, ALICE);
   a.model.add(copyOf(22), '2026-11-16T08:00:00.000Z');
@@ -205,17 +210,20 @@ test('saved prices come back from the row in a steady order, so an unchanged bin
   a.history = core.recordDay(null, '2026-11-16', { [card(22).id]: 5 }, 34.1);
   a.history = core.recordDay(a.history, '2026-11-17', { [card(22).id]: 6, [card(3).id]: 2 }, 34.2);
   await a.sync();
-  // jsonb put the shorter card id first.
-  assert.deepEqual(Object.keys(sb.rows[ALICE].doc.history.days[1].prices), [card(3).id, card(22).id]);
-  assert.equal((await a.sync()).wrote, false);
-  // Another device of the same person takes the binder and has nothing to add.
+  assert.ok(!('history' in sb.rows[ALICE].doc), 'no prices in the row');
+  assert.deepEqual(sb.cards(ALICE), ids(3, 22));
+  // The page syncs an account with history: null (collection.js).
+  a.local = () => ({ doc: a.model.doc, history: null });
+  assert.equal((await a.sync()).wrote, false, 'and the prices alone are no reason to save again');
+  // A row that has prices in it (written some other way) doesn't hand them out.
+  sb.rows[ALICE].doc.history = jsonb(a.history);
   const b = device(sb, ALICE);
   const took = await b.sync();
   assert.deepEqual([took.read, took.wrote], [true, false]);
-  assert.deepEqual(core.pricesOn(b.history, '2026-11-17'), { [card(22).id]: 6, [card(3).id]: 2 });
-  assert.equal((await b.sync()).wrote, false);
-  assert.equal((await a.sync()).wrote, false);
+  assert.equal(b.history, null);
+  assert.deepEqual(b.cards(), ids(3, 22));
   assert.equal(sb.writes, 1);
+  assert.equal(core.pricesOn(a.history, '2026-11-17')[card(3).id], 2, 'this device keeps its own');
 });
 
 test('two devices saving at once: the second gets a conflict, then reads, merges and saves', async () => {
@@ -362,7 +370,7 @@ test('the token and the key travel only in headers, never in a URL', async () =>
   }
 });
 
-test('deleting my binder removes only my row; the next save starts again at version 1', async () => {
+test('deleting my binder leaves a mark with no cards, one version up, and only in my row', async () => {
   const sb = fakeSupabase();
   const a = device(sb, ALICE);
   const bora = device(sb, BORA);
@@ -371,10 +379,96 @@ test('deleting my binder removes only my row; the next save starts again at vers
   await a.sync();
   await bora.sync();
   assert.deepEqual(await a.client.remove(), { removed: true });
-  assert.deepEqual(Object.keys(sb.rows), [BORA]);
-  assert.deepEqual(await a.client.read(), { sha: '', text: '' });
-  assert.deepEqual(await a.client.remove(), { removed: false });
-  const r = await a.sync();
-  assert.deepEqual([r.wrote, r.sha], [true, '1']);
+  const row = sb.rows[ALICE];
+  assert.deepEqual([row.version, row.doc.cleared, 'copies' in row.doc], [2, 2, false]);
   assert.deepEqual(sb.cards(BORA), ids(2));
+  assert.deepEqual(await a.client.remove(), { removed: false }, 'a mark is not a binder');
+  // Nobody saved before deleting: a mark at version 1.
+  const someone = '5d2a9c1e-0f3b-4c6d-8e7f-a1b2c3d4e5f6';
+  const c = device(sb, someone);
+  assert.deepEqual(await c.client.remove(), { removed: false });
+  assert.deepEqual([sb.rows[someone].version, sb.rows[someone].doc.cleared], [1, 1]);
+});
+
+test('a device that synced before the deletion is told so, and does not upload its cards again', async () => {
+  const sb = fakeSupabase();
+  const phone = device(sb, ALICE);
+  const laptop = device(sb, ALICE);
+  phone.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  await phone.sync();
+  await laptop.sync();
+  assert.deepEqual(laptop.cards(), ids(1));
+  // "Delete my data" on the phone.
+  await phone.client.remove();
+  const writes = sb.writes;
+  // The laptop is still signed in for a while, and even has a new card.
+  laptop.model.add(copyOf(2), '2026-11-17T09:00:00.000Z');
+  const takes = laptop.takes;
+  const err = await laptop.sync().then(() => null, e => e);
+  assert.equal(err && err.kind, 'deleted');
+  assert.equal(err.mark, true, 'just the mark: the page signs this device out');
+  assert.equal(sb.writes, writes, 'nothing was written');
+  assert.equal(laptop.takes, takes, 'and nothing merged in');
+  assert.equal(sb.rows[ALICE].doc.cleared, 2);
+});
+
+test('a save that was on its way when the binder was deleted ends as "deleted" too', async () => {
+  const sb = fakeSupabase();
+  const phone = device(sb, ALICE);
+  const laptop = device(sb, ALICE);
+  phone.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  await phone.sync();
+  await laptop.sync();
+  laptop.model.add(copyOf(2), '2026-11-17T09:00:00.000Z');
+  // The laptop reads; the phone deletes before the laptop's save lands.
+  const realFetch = sb.fetch;
+  sb.fetch = (url, init) => {
+    if (url.endsWith('/rpc/save_binder')) { sb.fetch = realFetch; return phone.client.remove().then(() => realFetch(url, init)); }
+    return realFetch(url, init);
+  };
+  const err = await laptop.sync().then(() => null, e => e);
+  assert.equal(err && err.kind, 'deleted', 'the conflict read again and found the mark');
+  assert.ok(!Array.isArray(sb.rows[ALICE].doc.copies), 'the mark is still there');
+});
+
+test('a new device reads the mark as no binder; its first save replaces it and keeps "cleared"', async () => {
+  const sb = fakeSupabase();
+  const phone = device(sb, ALICE);
+  phone.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  await phone.sync();
+  await phone.client.remove();
+  const tablet = device(sb, ALICE);
+  assert.deepEqual(await tablet.client.read(), { sha: '2', text: '' });
+  tablet.model.add(copyOf(5), '2026-11-17T10:00:00.000Z');
+  const r = await tablet.sync();
+  assert.deepEqual([r.wrote, r.sha], [true, '3']);
+  assert.deepEqual(sb.cards(ALICE), ids(5));
+  assert.equal(sb.rows[ALICE].doc.cleared, 2);
+  assert.ok(!('deletedAt' in sb.rows[ALICE].doc));
+  assert.equal((await tablet.sync()).wrote, false, '"cleared" alone is no reason to save again');
+});
+
+test('an old device finds the new binder started after the deletion: told "deleted", not a mark', async () => {
+  const sb = fakeSupabase();
+  const phone = device(sb, ALICE);
+  const old = device(sb, ALICE);
+  phone.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  await phone.sync();
+  await old.sync();
+  await phone.client.remove();
+  const tablet = device(sb, ALICE);
+  tablet.model.add(copyOf(5), '2026-11-17T10:00:00.000Z');
+  await tablet.sync();
+  const err = await old.sync().then(() => null, e => e);
+  assert.deepEqual([err && err.kind, err && err.mark], ['deleted', false]);
+  assert.deepEqual(sb.cards(ALICE), ids(5), 'card 1 did not come back');
+  // Cleared and forgotten, the old device is a new one: it takes the new binder.
+  old.model = new core.Model();
+  old.seen = 0;
+  const r = await old.sync();
+  assert.deepEqual([r.read, r.wrote], [true, false]);
+  assert.deepEqual(old.cards(), ids(5));
+  // And a device that synced after the deletion carries on as usual.
+  tablet.model.add(copyOf(6), '2026-11-17T11:00:00.000Z');
+  assert.equal((await tablet.sync()).wrote, true);
 });

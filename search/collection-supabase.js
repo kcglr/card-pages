@@ -1,7 +1,9 @@
 /* PullfolioSupabase: keeps My binder in a Pullfolio account
    (docs/SITE-PLAN.md §2.3, Phase B). Each person's binder is one row of the
    `binders` table in Supabase (supabase/schema.sql), holding the same file
-   the GitHub sync writes. The row's `version` plays the part of GitHub's
+   the GitHub sync writes, less the saved daily prices. After "Delete my
+   data" the row holds a mark instead, which stops the person's other
+   devices (read() below). The row's `version` plays the part of GitHub's
    sha: a save names the version it started from, and the database refuses
    it if another device saved in between. Sync.run() (collection-sync.js)
    then reads again, merges and saves, as it does for GitHub.
@@ -76,40 +78,27 @@
 
   /* ---- the row ---- */
 
-  // Postgres keeps a jsonb object's keys in its own order (shorter first),
-  // not the order they were written in. The only keys that are data are the
-  // card ids in each day's saved prices, and Sync.run() compares files as
-  // text, so an unchanged binder would differ from its own row and be saved
-  // again on every sync. Each day's prices are put back in the order a merge
-  // makes them (core.mergeHistory): first seen across the days, oldest day
-  // first.
-  function steady(doc) {
-    var days = doc.history && Array.isArray(doc.history.days) ? doc.history.days : null;
-    if (!days) return doc;
-    function hasPrices(d) { return d && d.prices && typeof d.prices === "object" && !Array.isArray(d.prices); }
-    var rank = Object.create(null);
-    var n = 0;
-    days.filter(hasPrices).sort(function (a, b) {
-      var x = String(a.date), y = String(b.date);
-      return x < y ? -1 : x > y ? 1 : 0;
-    }).forEach(function (d) {
-      Object.keys(d.prices).forEach(function (id) { if (!(id in rank)) rank[id] = n++; });
-    });
+  // The binder without the saved daily prices. They stay on each device (and
+  // in backups) but are never sent to the account or taken from it, so a
+  // binder stays far below the 10 MB limit (plan §2.3). Leaving them out also
+  // keeps a row's text steady: Postgres reorders a jsonb object's keys, and
+  // in the prices those keys are card ids.
+  function withoutPrices(doc) {
     var out = {};
-    Object.keys(doc).forEach(function (k) { out[k] = doc[k]; });
-    out.history = {
-      days: days.map(function (d) {
-        if (!hasPrices(d)) return d;
-        var day = {};
-        Object.keys(d).forEach(function (k) { day[k] = d[k]; });
-        day.prices = {};
-        Object.keys(d.prices).sort(function (a, b) { return rank[a] - rank[b]; }).forEach(function (id) {
-          day.prices[id] = d.prices[id];
-        });
-        return day;
-      })
-    };
+    Object.keys(doc).forEach(function (k) { if (k !== "history") out[k] = doc[k]; });
     return out;
+  }
+
+  // "Delete my data" (delete_my_binder() in supabase/schema.sql) leaves a
+  // mark with no cards, { format, version, deletedAt, cleared }, where
+  // `cleared` is the row's version at that moment. A binder started after it
+  // carries `cleared` along. Both give that version, 0 when there's none.
+  function clearedAt(doc) {
+    var v = doc && doc.cleared;
+    return isVersion(v) ? v : 0;
+  }
+  function isMark(doc) {
+    return !!doc && typeof doc.deletedAt === "string" && !Array.isArray(doc.copies);
   }
 
   // The rows a read gets back. The row rule lets a person see only their own
@@ -138,6 +127,9 @@
   //   of it; "" when nobody is signed in. `refused` is true when Supabase
   //   just turned the last one away (they expire after an hour), so the
   //   sign-in module can refresh it.
+  // client.seen(): the version of this account's binder this device last
+  //   synced at, 0 if it never did (PullfolioAccount's seen()). It tells a
+  //   device holding cards from before a "Delete my data" from a new one.
   function Client(project, accessToken, fetchFn) {
     project = project || {};
     this.url = cleanUrl(project.url);
@@ -145,6 +137,8 @@
     this.accessToken = typeof accessToken === "function" ? accessToken : function () { return ""; };
     // The page's fetch, looked up when called.
     this.fetch = fetchFn || function (url, init) { return fetch(url, init); };
+    this.seen = function () { return 0; };
+    this.cleared = 0; // from the last read, carried into the next save
   }
 
   // One request. A 401 asks for a fresh token and tries once more.
@@ -194,13 +188,33 @@
   };
 
   // { sha, text } as Sync.run() expects: sha is the row's version as text,
-  // text the binder file. { sha: "", text: "" } before the first save.
+  // text the binder file. { sha: "", text: "" } before the first save, and
+  // { sha, text: "" } for a deletion mark this device may start over (its
+  // first save replaces the mark).
+  //
+  // A device that synced this account before the deletion (seen() is below
+  // the mark's `cleared`) holds cards that were deleted. Its read fails with
+  // kind "deleted" instead, so it clears its copy rather than uploading it
+  // again. err.mark is true when the row is still just the mark (the page
+  // then signs out), false when a new binder was started since.
   Client.prototype.read = function () {
+    var self = this;
     return this.call("GET", TABLE + "?select=doc,version&limit=2").then(function (rows) {
       var row = own(rows);
+      self.cleared = 0;
       if (!row) return { sha: "", text: "" };
       if (!row.doc || typeof row.doc !== "object" || Array.isArray(row.doc)) throw new SyncError("format");
-      return { sha: String(row.version), text: JSON.stringify(steady(row.doc)) };
+      var cleared = clearedAt(row.doc);
+      var last = Number(self.seen()) || 0;
+      if (cleared && last > 0 && last < cleared) {
+        var err = new SyncError("deleted");
+        err.mark = isMark(row.doc);
+        err.version = row.version;
+        throw err;
+      }
+      self.cleared = cleared;
+      if (isMark(row.doc)) return { sha: String(row.version), text: "" };
+      return { sha: String(row.version), text: JSON.stringify(withoutPrices(row.doc)) };
     });
   };
 
@@ -208,11 +222,16 @@
   // ("" when there was no row). Resolves { sha: the new version }. When
   // another device saved in between, save_binder() returns null: kind
   // "conflict", and Sync.run() reads, merges and tries again. The commit
-  // message GitHub gets has nowhere to go here.
+  // message GitHub gets has nowhere to go here. The saved daily prices are
+  // left out, and a deletion's `cleared` is kept.
   Client.prototype.write = function (text, sha) {
     var doc = null;
     try { doc = JSON.parse(text); } catch (e) { doc = null; }
     if (!doc || typeof doc !== "object" || doc.format !== core.FORMAT) return Promise.reject(new SyncError("format"));
+    doc = withoutPrices(doc);
+    delete doc.cleared;
+    delete doc.deletedAt;
+    if (this.cleared) doc.cleared = this.cleared;
     var expected = /^[1-9][0-9]{0,14}$/.test(String(sha || "")) ? Number(sha) : 0;
     return this.call("POST", SAVE, { doc: doc, expected_version: expected }).then(function (version) {
       if (version === null) throw new SyncError("conflict");
@@ -221,9 +240,11 @@
     });
   };
 
-  // Deletes this person's row ("Delete my data"). Deleting the sign-in
-  // itself needs a server-side function (supabase/README.md).
-  // Resolves { removed } (false when there was no row).
+  // "Delete my data": delete_my_binder() replaces the binder with the mark
+  // and raises the version, so every other device stops (read() above).
+  // Deleting the sign-in itself needs a server-side function
+  // (supabase/README.md). Resolves { removed } (false when there was no
+  // binder, only a mark or nothing).
   Client.prototype.remove = function () {
     return this.call("POST", DELETE, {}).then(function (gone) {
       return { removed: gone === true };

@@ -19,7 +19,7 @@ HERE = Path(__file__).resolve().parent
 APP_FILES = (
     "index.html", "app.js", "market-links.js", "cardmarket-resolver.js", "styles.css", "card-tilt.js",
     "card-tilt.css", "binder.js", "i18n.js", "price-pick.js", "collection-core.js", "collection-store.js",
-    "collection-sync.js", "price-history.js", "price-fallback.js", "image-fallback.js", "collection.js",
+    "collection-sync.js", "collection-supabase.js", "account.js", "price-history.js", "price-fallback.js", "image-fallback.js", "collection.js",
     "theme.css",
     "assets/pullfolio-logo.svg", "assets/pullfolio-icon.svg", "assets/binder-charcoal.webp",
     "assets/binder-page.webp",

@@ -15,7 +15,8 @@ TESTS = Path(__file__).resolve().parent
 # Test files written for this runner. Each may require modules under search/
 # and JSON under tests/fixtures/.
 JS_TESTS = ["price-pick.test.js", "collection-core.test.js", "collection-sync.test.js", "price-history.test.js",
-            "image-fallback.test.js", "price-fallback.test.js", "collection-supabase.test.js"]
+            "image-fallback.test.js", "price-fallback.test.js", "collection-supabase.test.js",
+            "account.test.js"]
 
 SHIM = r"""
 async (sources) => {
@@ -91,6 +92,17 @@ def sources_for(test_file: Path) -> dict:
     return sources
 
 
+def secure_page(page):
+    """An empty https page, answered here, never fetched: about:blank isn't a
+    secure context, so it has no crypto.subtle (search/account.js's PKCE)."""
+    page.route(TEST_ORIGIN + "/**", lambda route: route.fulfill(
+        status=200, content_type="text/html", body="<!doctype html><title>JS tests</title>"))
+    page.goto(TEST_ORIGIN + "/")
+
+
+TEST_ORIGIN = "https://js-tests.invalid"
+
+
 def launch(playwright):
     try:
         return playwright.chromium.launch(channel="chrome", headless=True)
@@ -120,6 +132,7 @@ class BrowserModuleTests(unittest.TestCase):
     def run_file(self, name: str):
         page = self.browser.new_page()
         try:
+            secure_page(page)
             results = page.evaluate(SHIM, sources_for(TESTS / name))
         finally:
             page.close()

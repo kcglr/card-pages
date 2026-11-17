@@ -5,18 +5,23 @@ Phase B). Each person's binder is one row in a `binders` table, holding the
 same file that GitHub sync writes today. The page talks to it straight from
 the browser with `search/collection-supabase.js`. There is no server of ours.
 
-**Status (2026-11-17): nothing is set up yet.** These are the steps for you,
-the owner. Nothing here has been created, and no account exists.
+**Status (2026-11-17):** the project exists
+(`https://jdorbiqrfeuoeaekowkw.supabase.co`, Free plan). Its URL and
+publishable key are in `search/account.js`. The page side is built: sign-in,
+the account panel in My binder and "Delete my data". It shows only after
+`?accounts=1` is opened. Still to do in the dashboard: parts 2, 3 and 5
+below. **Run `schema.sql` again after every change to it.** The latest change
+added the deletion mark and `ping()`.
 
-**Assumed, not yet decided.** This follows the plan's recommendations, which
-you haven't confirmed yet (§9, decisions 1–3):
+**Decided (2026-11-17):**
 
-- Supabase holds the accounts.
-- Google is the first way to sign in. Email links come later, with our own
-  email sender.
-- GitHub sync stays, moved under "Advanced".
-
-If any of these changes, this folder changes with it.
+- Supabase holds the accounts, on the Free plan (friends and family, no
+  subscription).
+- Google is the only way to sign in for now, left in Testing.
+- Signing in is only for saving. Searching and flipping through binders
+  never needs it.
+- "Delete my data" stops every device.
+- GitHub sync stays, under "Advanced".
 
 ---
 
@@ -35,9 +40,9 @@ If any of these changes, this folder changes with it.
      `public` schema. That's the default.
 3. Wait a minute or two while it starts.
 
-A free project **pauses after a week without use**. While paused, sync
+A free project **pauses after a week without use**. While paused, saving
 shows a server error. Open the project in the dashboard and click Restore.
-Pro ($25 a month) doesn't pause. The plan moves there before going public.
+A daily GitHub Action keeps it awake (see "Staying awake" below).
 
 ## 2. Make the table: run `schema.sql`
 
@@ -60,7 +65,10 @@ What it makes:
   and anything over 10 MB.
 - **`save_binder(doc, expected_version)`:** the one way the site saves (see
   "How saving works" below).
-- **`delete_my_binder()`:** deletes your own row, for "Delete my data".
+- **`delete_my_binder()`:** "Delete my data". It replaces your binder with a
+  mark that holds no cards (see "How Delete my data stops every device").
+- **`ping()`:** answers "pong" and touches nothing. It's the one thing
+  visitors who aren't signed in may call, for the daily keep-alive.
 
 It's safe to run again whenever the file changes. One limit: running it
 again doesn't change the columns of a table that already exists.
@@ -98,7 +106,10 @@ Supabase's, to use it.
 2. Go to **Authentication → URL Configuration**.
    - **Site URL:** `https://kcglr.github.io/card-pages/`
    - **Redirect URLs:** add `https://kcglr.github.io/card-pages/**` and
-     `http://localhost:8000/**`.
+     `http://localhost:8000/**`. After Google, the page asks to come back
+     to its own address without the query, for example
+     `https://kcglr.github.io/card-pages/`. Supabase sends people only to
+     addresses on this list. For any other, it falls back to the Site URL.
 3. Other ways to sign in stay off for now:
    - **Email** (password sign-in) off. The plan has no passwords, and email
      links wait for our own email sender (§2.4, Phase C). Do the two-account
@@ -125,6 +136,12 @@ ones under "Legacy API keys". Either kind works.
 `collection-supabase.js` refuses any key that isn't the public one, so a
 service key pasted by mistake is never sent. If a secret key does leak,
 make a new one on the same settings page and delete the old one.
+
+**Where the sign-in is kept.** The page keeps the session (an access token
+good for an hour, and a refresh token) in the browser's localStorage, as
+supabase-js does. All of kcglr.github.io shares that storage: every Pages
+site of the account could read it. They are all yours, so that's fine as
+long as none of them runs someone else's scripts.
 
 ## 5. The two-account test
 
@@ -184,9 +201,10 @@ begin
       raise exception 'FAILED: B got as far as writing a binder in A''s name';
   end;
   if public.save_binder(binder, 1) is not null then raise exception 'FAILED: B''s save reached A''s binder'; end if;
+  -- B's "Delete my data" marks only B's own row (B had no binder: false).
   if public.delete_my_binder() then raise exception 'FAILED: B deleted a binder'; end if;
 
-  -- A visitor who isn't signed in can't even look.
+  -- A visitor who isn't signed in can't even look, and may only ping.
   reset role;
   perform set_config('request.jwt.claims', '', true);
   set local role anon;
@@ -196,19 +214,102 @@ begin
   exception when insufficient_privilege then
     null;  -- no rights at all, as it should be
   end;
+  begin
+    perform public.delete_my_binder();
+    raise exception 'FAILED: visitors can call delete_my_binder()';
+  exception when insufficient_privilege then
+    null;
+  end;
+  if public.ping() is distinct from 'pong' then raise exception 'FAILED: ping() didn''t answer'; end if;
 
-  -- A's binder is still there and unchanged. Then clean up.
+  -- A's binder is still there and unchanged.
   reset role;
   select version into v from public.binders where user_id = alice;
   if v is distinct from 1 then raise exception 'FAILED: A''s binder changed (version %)', v; end if;
+
+  -- A deletes their data: a mark with no cards, one version up.
+  perform set_config('request.jwt.claims', json_build_object('sub', alice, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  if not public.delete_my_binder() then raise exception 'FAILED: A''s delete found no binder'; end if;
+  reset role;
+  select version into v from public.binders where user_id = alice and not (doc ? 'copies') and (doc ->> 'cleared')::bigint = 2;
+  if v is distinct from 2 then raise exception 'FAILED: A''s binder wasn''t replaced by the mark'; end if;
+
+  -- Clean up.
   delete from public.binders where user_id in (alice, bora);
 end $$;
 
 select 'two-account test passed' as result;
 ```
 
-Once the sign-in module exists, repeat it the real way: two Google accounts
-in two browsers. B's binder must never show A's cards.
+Once Google sign-in is on, repeat it the real way: two Google accounts in
+two browsers. B's binder must never show A's cards.
+
+## Signing in (`search/account.js`)
+
+- **Only to save.** Searching and flipping through binders never needs an
+  account. My binder works without one, as before, kept in this browser.
+  The account panel sits behind the sync chip in My binder. For now it shows
+  only after `?accounts=1` is opened once on a device. `?accounts=0` hides it
+  again.
+- **Google, through Supabase, with PKCE.** "Sign in with Google" sends the
+  page to Supabase, which passes the person on to Google. Supabase then sends
+  them back to the page with a one-time code. Only the tab that started the
+  sign-in holds the secret needed to trade that code for a session, so a
+  code in someone else's link is useless.
+- **The session stays.** The access token lasts an hour. The page refreshes
+  it before it runs out, and when Supabase refuses it. Tabs share one
+  sign-in.
+- **Sign out** ends the sign-in on this device only. My binder stays in this
+  browser.
+- **Saved daily prices stay on each device.** They never go to the account,
+  so a binder stays far below the 10 MB limit (plan §2.3). Backups still
+  include them.
+
+## How "Delete my data" stops every device
+
+1. On the device where you click it:
+   - `delete_my_binder()` replaces the binder with a mark that holds no
+     cards, `{ format, version, deletedAt, cleared }`, and raises the version
+     by one;
+   - the binder on this device is cleared, with its saved prices;
+   - GitHub sync is turned off here, because it would bring every card back.
+     The file in your GitHub repo isn't touched;
+   - the sign-in ends on every device (Supabase's global sign-out).
+2. Every device remembers the version it last synced at. Another device that
+   synced before the deletion is still signed in for up to an hour. If it
+   reads the mark in that time, it finds `cleared` above its own version.
+   It clears its copy instead of uploading it again, and signs out. If it was
+   signed out first, the same happens the next time anyone signs in to that
+   account there.
+3. A device that never synced this account reads the mark as "no binder
+   yet". Its first save replaces the mark and carries `cleared` along. So if
+   someone starts a new binder on a new device, an old device still knows
+   its cards were deleted. It clears them and takes the new binder.
+
+What it doesn't do:
+
+- **It doesn't delete the sign-in itself.** That needs the service key, so it
+  can't run in the page. It would take a small server-side function, for
+  example a Supabase Edge Function. Until then, delete a person's sign-in by
+  hand under **Authentication → Users** if they ask. The cascade then removes
+  their row too.
+- **It doesn't reach a device that is offline for good.** That device's copy
+  stays in its browser until it next syncs this account.
+
+## Staying awake (free plan)
+
+`.github/workflows/keepalive.yml` runs once a day. It calls `ping()` with
+only the publishable key, the same one that is in the page. No secret is
+stored in GitHub, and none may be: the secret key skips every row rule.
+
+The Action fails, and GitHub emails you, until `schema.sql` (with `ping()`)
+has been run. It also fails if the project is already paused. Restore it in
+the dashboard, and the next day's run passes again.
+
+There's no automatic backup of the database here. A backup job would need
+the secret key in GitHub. Instead, every device keeps its own copy of the
+binder, and **Download my data** saves a backup file.
 
 ## How saving works
 
@@ -239,57 +340,32 @@ Errors reach the page as the same kinds GitHub sync uses:
 | Another device saved first (`save_binder` returned null) | `conflict` |
 | Not a binder, or over 10 MB | `format` |
 | More than one row came back: the row rule is off | `public` |
+| The binder was deleted after this device last synced | `deleted` |
 | Anything else, including a paused project | `server` |
 
 The sign-in token and the key travel only in request headers, never in an
 address. When Supabase refuses an expired token, the client asks the
 sign-in module for a fresh one and tries once more.
 
-## Still to build
+## Still to do
 
-- **The sign-in module** (a new file in `search/`). It handles Google sign-in
-  through Supabase's sign-in API, keeps the session, refreshes the token, and
-  hands `collection-supabase.js` the function that gives the current token.
-  It also needs `index.html` to load `collection-supabase.js` after
-  `collection-sync.js`.
-- **The account panel in `collection.js`**, shown only with `?accounts=1`
-  (§7 Phase B):
-  - "Signed in as …";
-  - Sign out;
-  - Download my data (the backup file);
-  - Delete my account.
+- **In the dashboard:** run `schema.sql` (part 2), turn on Google (part 3)
+  and run the two-account test (part 5).
+- **The two-account test the real way**, with two Google accounts in two
+  browsers.
+- **Deleting the sign-in itself:** a small server-side function, as above.
+- **Before opening accounts to everyone:** move Google out of Testing, and
+  drop the `?accounts=1` gate.
 
-  The GitHub panel moves under "Advanced". New text goes in `i18n.js`.
-- **"Delete my data" must stop every device** (decided 2026-11-17). Today
-  another signed-in device would upload its copy again on its next sync.
-  The plan:
-  - `delete_my_binder()` leaves a mark instead of removing the row: no binder
-    data, just "deleted at", with the version raised;
-  - a device whose sync finds that mark clears its own copy instead of
-    merging, and signs out;
-  - the page also calls Supabase's sign-out for all devices.
-
-  This changes `schema.sql` (the row may hold the mark instead of a binder)
-  and the client's `read()`.
-- **Signing in only to save** (decided 2026-11-17): searching and flipping
-  through binders never needs an account.
-- **Deleting the sign-in itself.** That needs the service key, so it can't
-  run in the page. It needs a small server-side function (for example a
-  Supabase Edge Function) that checks the caller's token and deletes their
-  sign-in. The cascade then deletes the binder row. Until that exists:
-  - "Delete my data" can call `delete_my_binder()`;
-  - you delete the sign-in by hand under **Authentication → Users**.
-- **Stop syncing the saved daily prices** before accounts open (§2.3), so a
-  binder stays far below the 10 MB limit.
-- **The two-account test against the real project**, part 5 above.
-
-## Using the client (for the sign-in module)
+## Using the client
 
 ```js
+var account = PullfolioAccount.create();      // search/account.js
 var client = new PullfolioSupabase.Client(
-  { url: "https://<ref>.supabase.co", anonKey: "<anon or publishable key>" },
-  function (refused) { return signIn.accessToken(refused); } // a token, or a promise of one; "" if signed out
+  PullfolioAccount.PROJECT,                    // { url, anonKey }
+  function (refused) { return account.accessToken(refused); } // a token, or a promise of one; "" if signed out
 );
-PullfolioSync.run(client, local, take); // the same call GitHub sync makes
-client.remove();                         // delete_my_binder()
+client.seen = function () { return account.seen(userId); };   // the version this device last synced at
+PullfolioSync.run(client, local, take);       // as GitHub sync does; local() gives history: null
+client.remove();                               // delete_my_binder(): the mark
 ```
