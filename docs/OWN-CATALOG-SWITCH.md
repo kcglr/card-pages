@@ -499,7 +499,17 @@ Nothing maps them automatically. The app has no alias mechanism, so the
    - A smoke test of the release in Chrome found PokéCottage's pictures,
      prices, the new footer and the details' "First found in", with no
      price-worker or tcgcsv.com requests.
-5. The live check after the push.
+5. Done: r15 pushed and live (750d7c3), and the live check passed:
+   - `release.json` says r15.
+   - The data counts are 81,659 printings, 62,157 with a product id and
+     29,879 TCGdex stand-ins.
+   - The front page says "81,659 printings in English, Japanese and
+     Chinese".
+   - Vaporeon shows 180 printings in all three languages, 102 of them
+     priced. All 101 pocket pictures loaded, from PokéCottage.
+   - Prices come from `prices/134-vaporeon.json`. There are no requests to
+     the price worker or tcgcsv.com, and no console errors.
+   - The footer names PokéCottage and TCGCSV.
 
 ## How to reproduce
 
