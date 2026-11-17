@@ -1333,3 +1333,20 @@ them up to date from then on.
   the Unlimited market price. Since r13.3 a card that doesn't ask for 1st
   Edition or reverse holo takes any other priced row first, so it shows
   $2,172.24 (checked live); of 5,575 sampled cards, only this one changed.
+- **Prices: only what TCGplayer itself shows, live as r13.4** (site
+  f5c45ca, source 8d964d5, 2026-11-17). Checked against TCGplayer's own
+  product pages: the feed's market price and its cheapest TCGplayer Direct
+  listing match them to the cent, but its low and mid don't (the low is a
+  day-old cheapest listing in any condition, and TCGplayer shows no mid).
+  So the price sticker, the card file and My binder's totals now show the
+  market price, else the cheapest Direct listing, else no price. The
+  "Listed low–mid" line is gone; when a market price has a Direct listing
+  beside it, the card file adds "Cheapest on TCGplayer Direct: $x" (Turkish
+  too). The low and mid still help pick a printing's row. Of 5,296 sampled
+  printings, 4,721 market prices didn't change, 1,359 gained the Direct
+  line, and 247 (about 5%) lost the price they had, because they have no
+  sales and no Direct listing; their card file says so and points to the
+  other sites. Live check on Gengar's 167 printings: 136 market prices,
+  31 without one, 43 with a Direct line, no console errors. A Direct
+  listing can sit far above the market price (Legend Maker Gengar: $198.31
+  market, $2,491.22 cheapest on Direct); that is what TCGplayer lists.
