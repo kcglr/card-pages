@@ -8,7 +8,7 @@ Find its printing) are live as r11; see §12. **Phase 5 (sync with a private
 GitHub repo) is live** as r12; see §13. 5b, the daily Action, is not built.
 **Market price history** (charts since each card was first priced, movers
 over a year, the card file's own chart) and the card file's theme fix are
-**live as r13**; see §14.
+**live as r13** (fixed as r13.1 the same day); see §14.
 
 "My binder" is a binder of the cards you own. You add a card from the
 pulled-out card page or straight from a pocket, with how many you have, their
@@ -1240,8 +1240,9 @@ Built on 2026-11-17 and published the same day as release r12 (site commit
 
 ## 14. What was built (market price history)
 
-Built on 2026-11-17 and published the same day as release r13, with the
-history files from the build on this PC. The weekly catalog Action keeps
+Built on 2026-11-17 and published the same day as release r13 (site
+6807374, source 48ef562), then r13.1 (site 298506e, source 7eb5a73) with
+market prices only, both with the history files from the build on this PC. The weekly catalog Action keeps
 them up to date from then on.
 
 **What you asked for**
@@ -1316,10 +1317,11 @@ them up to date from then on.
   - cents on the scale of a $3 card;
   - Turkish at 375 px, with no sideways scroll and no console errors.
 - **The real build, on this PC with 7-Zip (2026-11-17):** 145 weeks
-  (2024-02-12 to 2026-11-16, none missing), all 1,025 Pokémon, 57,028
-  series, 26 MB of files (Pikachu's is the biggest: 282 KB, 79 KB
-  gzipped). 99% of the catalog's product ids (41,698 of 42,105) have a
-  history. The weekly cache is 37 MB. The same browser check on the real
+  (2024-02-12 to 2026-11-16, none missing), all 1,025 Pokémon. With
+  market prices only (r13.1): 54,306 series, 24 MB of files (Pikachu's is
+  the biggest, under 300 KB, about 80 KB gzipped), and 95.8% of the
+  catalog's product ids (40,334 of 42,105) have a history; the rest have
+  only ever been listed, never sold. The weekly cache is about 37 MB. The same browser check on the real
   files passed, with no console errors.
 - **Found on the way, handed to its own session:** the price rule picks
   "1st Edition Holofoil" for Base Set Charizard "2nd Print (Shadowless)"
