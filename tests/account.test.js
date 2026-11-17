@@ -287,6 +287,23 @@ test('accounts show only after ?accounts=1, on this device, until ?accounts=0', 
   assert.equal(at(''), false);
 });
 
+test('?accounts=1 typed after the "#" counts too, and moves in front of it', () => {
+  const auth = fakeAuth();
+  const store = storage();
+  const open = q => account(auth, { storage: store, location: place('https://kcglr.github.io/card-pages/' + q) });
+  let a = open('#my-binder?accounts=1');
+  assert.equal(a.acc.enabled(), true);
+  assert.equal(a.hist.url, '/card-pages/?accounts=1#my-binder', 'the page still finds #my-binder');
+  a = open('?lang=tr#my-binder');
+  assert.equal(a.acc.enabled(), true, 'remembered');
+  assert.equal(a.hist.url, undefined, 'an address without it is left alone');
+  a = open('?lang=tr&accounts=1#134-vaporeon?x=2&accounts=0');
+  assert.equal(a.acc.enabled(), false, 'the one after the "#" was typed last');
+  assert.equal(a.hist.url, '/card-pages/?lang=tr&accounts=0#134-vaporeon?x=2');
+  a = open('#my-binder?accounts=1');
+  assert.equal(a.acc.enabled(), true);
+});
+
 test('the versions a device last synced are kept per account, a few accounts at most', () => {
   const auth = fakeAuth();
   const { acc } = account(auth);
