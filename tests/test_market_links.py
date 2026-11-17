@@ -291,5 +291,42 @@ class PoliteBuildTests(unittest.TestCase):
         self.assertNotIn("131-base3-10-holo", lapras, "Fossil was read and has no match, so the link goes")
 
 
+class CutOffResponses(unittest.TestCase):
+    """A response cut off mid-way crashed the whole PriceCharting step
+    (run 44134279486); it must count as a failed set instead."""
+
+    def test_an_incomplete_read_becomes_an_oserror_after_the_retries(self):
+        import http.client
+
+        calls = []
+
+        class Cut:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def read(self, n=-1):
+                raise http.client.IncompleteRead(b"")
+
+        def opener(req, timeout=0):
+            calls.append(req.full_url)
+            return Cut()
+
+        with patch("urllib.request.urlopen", opener), patch("time.sleep"):
+            with self.assertRaises(OSError):
+                links.fetch_html(links.PC + "/console/pokemon-base-set", retries=2)
+        self.assertEqual(len(calls), 2)
+
+    def test_a_429_still_stops_at_once(self):
+        def opener(req, timeout=0):
+            raise urllib.error.HTTPError(req.full_url, 429, "x", {}, None)
+
+        with patch("urllib.request.urlopen", opener):
+            with self.assertRaises(links.RateLimited):
+                links.fetch_html(links.PC + "/console/pokemon-base-set", retries=3)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,6 +12,7 @@ from __future__ import annotations
 import difflib
 import hashlib
 import html
+import http.client
 import json
 import re
 import threading
@@ -359,7 +360,10 @@ class RateLimited(OSError):
 
 
 def fetch_html(url: str, retries: int = 1) -> str:
-    """A 429 raises RateLimited at once, with no retry."""
+    """A 429 raises RateLimited at once, with no retry. Any other failure,
+    including a response cut off mid-way (http.client.IncompleteRead, which
+    isn't an OSError), raises OSError after the last try, so callers count it
+    as a failed set and keep its links."""
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/html"})
     for attempt in range(retries):
         try:
@@ -371,9 +375,11 @@ def fetch_html(url: str, retries: int = 1) -> str:
             if attempt == retries - 1:
                 raise
             time.sleep(5 * (attempt + 1))
-        except OSError:
+        except (OSError, http.client.HTTPException) as exc:
             if attempt == retries - 1:
-                raise
+                if isinstance(exc, OSError):
+                    raise
+                raise OSError(f"{url}: {exc!r}") from exc
             time.sleep(5 * (attempt + 1))
     return ""
 
