@@ -62,8 +62,23 @@ def catalog_bytes(name: str) -> bytes:
             raise
 
 
+def history_bytes(name: str) -> bytes:
+    """A Pokémon's weekly price history: the one built here
+    (search/build_history.py), else the published one."""
+    if not re.fullmatch(r"\d+-[a-z0-9-]+\.json", name):
+        raise FileNotFoundError(name)
+    built = SEARCH / "dist" / "history" / name
+    if built.is_file():
+        return built.read_bytes()
+    request = urllib.request.Request(
+        CATALOG_URL.replace("/data/", "/history/") + name, headers={"User-Agent": "CardPagesLocal/1.0", "Accept": "application/json"}
+    )
+    with urllib.request.urlopen(request, timeout=25) as response:
+        return response.read()
+
+
 def static_path(url_path: str) -> Path | None:
-    app_files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/market-links.js": "market-links.js", "/cardmarket-resolver.js": "cardmarket-resolver.js", "/styles.css": "styles.css", "/card-tilt.js": "card-tilt.js", "/binder.js": "binder.js", "/i18n.js": "i18n.js", "/price-pick.js": "price-pick.js", "/collection-core.js": "collection-core.js", "/collection-store.js": "collection-store.js", "/collection-sync.js": "collection-sync.js", "/collection.js": "collection.js", "/card-tilt.css": "card-tilt.css"}
+    app_files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/market-links.js": "market-links.js", "/cardmarket-resolver.js": "cardmarket-resolver.js", "/styles.css": "styles.css", "/card-tilt.js": "card-tilt.js", "/binder.js": "binder.js", "/i18n.js": "i18n.js", "/price-pick.js": "price-pick.js", "/collection-core.js": "collection-core.js", "/collection-store.js": "collection-store.js", "/collection-sync.js": "collection-sync.js", "/price-history.js": "price-history.js", "/collection.js": "collection.js", "/card-tilt.css": "card-tilt.css"}
     if url_path in app_files:
         return SEARCH / app_files[url_path]
     if url_path == "/theme.css":
@@ -118,6 +133,8 @@ class Handler(BaseHTTPRequestHandler):
             elif path.startswith("/data/"):
                 body = catalog_bytes(path[len("/data/"):])
                 self.respond(body, "application/json; charset=utf-8")
+            elif path.startswith("/history/"):
+                self.respond(history_bytes(path[len("/history/"):]), "application/json; charset=utf-8")
             else:
                 file = static_path(path)
                 if not file or not file.is_file():

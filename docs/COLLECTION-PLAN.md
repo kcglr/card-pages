@@ -6,6 +6,9 @@ Status (2026-11-17): the decisions in §7 were all taken as recommended.
 2026-11-17); see §11. The leftovers (the No price and Graded only chips,
 Find its printing) are live as r11; see §12. **Phase 5 (sync with a private
 GitHub repo) is live** as r12; see §13. 5b, the daily Action, is not built.
+**Market price history** (charts since each card was first priced, movers
+over a year, the card file's own chart) and the card file's theme fix are
+**live as r13**; see §14.
 
 "My binder" is a binder of the cards you own. You add a card from the
 pulled-out card page or straight from a pocket, with how many you have, their
@@ -1234,3 +1237,86 @@ Built on 2026-11-17 and published the same day as release r12 (site commit
   - no console errors.
 - **Not tested against the real GitHub**, since that needs your token. The
   first real connect is the check.
+
+## 14. What was built (market price history)
+
+Built on 2026-11-17 and published the same day as release r13, with the
+history files from the build on this PC. The weekly catalog Action keeps
+them up to date from then on.
+
+**What you asked for**
+- Value over time shows what the cards you have now were worth each week,
+  from their market prices, since the cards were first priced. It no longer
+  waits for the days you open My binder.
+- Top movers compare with the market price a week, 30 days or a year back,
+  ready at once.
+- The pulled-out card in My binder wears its own Pokémon's colours and
+  sprite. Before, it kept the page's theme (Charizard's, in the screenshot).
+
+**Where the prices come from**
+- The price service has only today's prices, and TCGplayer's own API is
+  closed (403). TCGCSV keeps a 7z archive of every TCGplayer price for each
+  day since **2024-02-08**, so nothing older exists anywhere free. Charts
+  start on 2024-02-12 at the earliest.
+- `search/build_history.py` takes one day a week (Mondays; the day before
+  stands in if a Monday is missing), keeps the Pokémon categories (3 and 85),
+  and writes `history/<key>.json` per Pokémon:
+  `{"v":1,"start":"2024-02-12","step":7,"n":145,"s":{"<pid>|<subtype>":[first week, cents|null, ...]}}`,
+  one series per line, so each week's update is a small diff.
+- Each Monday's prices are cached in `cache/tcgcsv-history/` (gzipped), so a
+  re-run downloads only the new week. The first run downloads about 146
+  archives (about 450 MB).
+- The weekly catalog Action builds them (after the catalog, with
+  `continue-on-error`, so a failure never holds the catalog back), keeps the
+  cache with `actions/cache`, and publishes `history/` next to `data/`.
+- Extracting needs the `7z` command (the Action installs p7zip if it's
+  missing; on Windows it's found in `C:\Program Files-Zip`) or the
+  `py7zr` package. Only the two Pokémon categories are unpacked (3 s a day
+  instead of 10 s, with the same prices); if that pattern ever matches
+  nothing, the whole archive is. A day whose archive has no Pokémon prices
+  isn't kept: the day before stands in, and a later run tries it again.
+
+**In the site**
+- `search/price-history.js` (PullfolioHistory): checks a file, dates its
+  weeks, picks the card's series (the subtype it's priced with today, else
+  the price rule's pick on the latest prices), and loads each Pokémon's file
+  once per page (a missing file is fine; a failed one is tried again).
+- My binder merges those weekly prices under this browser's saved days (a
+  day both have keeps this browser's), counts every copy you have now on
+  every date (`opts.allAlong` in `valueSeries` and `firstDay`), and draws
+  Paid as one flat line: all you paid for them. The range starts on All.
+- The scale shows cents when it tops out under $10.
+- The card file shows a "Price history" chart under the price for any
+  printing with a history, ending on today's price, with a note on where the
+  prices come from. It's the binder's chart, shorter.
+- Until the files are published, everything falls back to what it did
+  before.
+
+**Tested**
+- `tests/test_build_history.py` (7 tests): the Mondays, cents, reading only
+  the Pokémon categories, series offsets and gaps, the file format, the
+  stand-in day and the cache, unchanged files left alone, product ids per
+  Pokémon.
+- `tests/price-history.test.js` (5 tests) and 1 new core test.
+- The whole suite: 68 tests pass.
+- A browser check in a fresh headless Chrome on localhost, with made-up
+  history files for 12 Gengar, Charizard and Pikachu cards (in the ignored
+  `search/dist/history/`):
+  - the chart from Feb 2024 and the 90-day range;
+  - movers for 7, 30 and 365 days;
+  - the Mega Gengar ex card file in Gengar's purple with its sprite, and a
+    Charizard ex card file in Charizard's;
+  - cents on the scale of a $3 card;
+  - Turkish at 375 px, with no sideways scroll and no console errors.
+- **The real build, on this PC with 7-Zip (2026-11-17):** 145 weeks
+  (2024-02-12 to 2026-11-16, none missing), all 1,025 Pokémon, 57,028
+  series, 26 MB of files (Pikachu's is the biggest: 282 KB, 79 KB
+  gzipped). 99% of the catalog's product ids (41,698 of 42,105) have a
+  history. The weekly cache is 37 MB. The same browser check on the real
+  files passed, with no console errors.
+- **Found on the way, not fixed:** the price rule picks "1st Edition
+  Holofoil" for Base Set Charizard "2nd Print (Shadowless)" (product
+  106999), because the variant name doesn't say Holo and the product has
+  only 1st Edition and Unlimited rows. Today's price is a lone $100,000
+  listing instead of the $2,172 Unlimited market price, and the history
+  follows today's subtype. It's a price-pick.js fix of its own.

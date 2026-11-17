@@ -496,3 +496,23 @@ test('a copy without a uid gets the same one every time the file is read', () =>
   m.mergeIn(two.doc);
   assert.equal(m.count(), 3, 'reading it twice adds nothing');
 });
+
+test('with allAlong, the chart counts the cards you have now on every day', () => {
+  const copies = [
+    { uid: 'c_aaaaaa1', card: 'a', qty: 2, cond: { kind: 'raw', grade: 'NM' }, bought: '2026-11-01', added: '2026-11-01T00:00:00.000Z', paid: { usd: 3 } },
+    { uid: 'c_aaaaaa2', card: 'b', qty: 1, cond: { kind: 'raw', grade: 'NM' }, added: '2026-11-17T00:00:00.000Z' },
+  ];
+  const history = { days: [
+    { date: '2024-02-19', prices: { a: 1 } },
+    { date: '2025-06-02', prices: { a: 2, b: 10 } },
+    { date: '2026-11-16', prices: { b: 12 } },
+  ] };
+  const along = core.valueSeries(history, copies, '2024-02-19', '2026-11-17', { allAlong: true });
+  assert.deepEqual(along.value.map(p => p.value), [2, 14, 16]);
+  const owned = core.valueSeries(history, copies, '2024-02-19', '2026-11-17');
+  assert.deepEqual(owned.value.map(p => p.value), [0, 0, 4], 'without it, only from the day each was bought');
+  assert.deepEqual(along.cost, [{ date: '2024-02-19', value: 6 }], 'all you paid, as one flat line');
+  assert.deepEqual(owned.cost, [{ date: '2024-02-19', value: 0 }, { date: '2026-11-01', value: 6 }]);
+  assert.equal(core.firstDay(history, copies, { allAlong: true }), '2024-02-19');
+  assert.equal(core.firstDay({ days: [] }, copies, { allAlong: true }), '2026-11-01');
+});

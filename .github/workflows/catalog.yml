@@ -1,6 +1,6 @@
 # Weekly catalog refresh for Pullfolio (replaces the old "card bots" job).
-# Rebuilds data/, links/ and details/ and pushes ONLY those folders to
-# kcglr/card-pages. App code (index.html, *.js, *.css, assets/) is never touched.
+# Rebuilds data/, links/, details/ and history/ and pushes ONLY those folders
+# to kcglr/card-pages. App code (index.html, *.js, *.css, assets/) is never touched.
 # Needs the repo secret PAGES_TOKEN: a fine-grained PAT with
 # Contents: Read and write on kcglr/card-pages only.
 name: Weekly catalog refresh
@@ -51,6 +51,13 @@ jobs:
           key: catalog-etags-${{ github.run_id }}
           restore-keys: catalog-etags-
 
+      - name: Restore weekly price archive extracts
+        uses: actions/cache@v4
+        with:
+          path: cache/tcgcsv-history
+          key: tcgcsv-history-${{ github.run_id }}
+          restore-keys: tcgcsv-history-
+
       - name: Seed the build with the live catalog
         run: |
           mkdir -p search/dist/data search/dist/links search/dist/details
@@ -80,6 +87,15 @@ jobs:
         continue-on-error: true
         run: python search/build_details.py --index search/dist/data/index.json --out search/dist/details
 
+      # Weekly TCGplayer prices since 2024-02-12 from TCGCSV's daily archives.
+      # The first run downloads every week (~150 archives, ~450 MB); after
+      # that the cache above holds them and only new weeks are fetched.
+      - name: Build price history
+        continue-on-error: true
+        run: |
+          command -v 7z >/dev/null || sudo apt-get install -y -qq p7zip-full
+          python search/build_history.py --data cache/catalog --out search/dist/history
+
       - name: Sanity check (refuse to publish a shrunken catalog)
         run: |
           python - <<'PY'
@@ -92,13 +108,15 @@ jobs:
                   sys.exit(f"{k} dropped from {old[k]} to {new[k]}; not publishing")
           PY
 
-      - name: Copy data, links and details into the site
+      - name: Copy data, links, details and history into the site
         run: |
           find search/dist/data -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} site/data/ \;
           cp search/dist/links/*.json site/links/
           find search/dist/details -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} site/details/ \;
+          if [ -d search/dist/history ]; then mkdir -p site/history && cp search/dist/history/*.json site/history/; fi
           cd site
           git add data links details
+          if [ -d history ]; then git add history; fi
           git diff --cached --stat | tail -n 3
           git diff --cached --name-only | cut -d/ -f1 | sort | uniq -c
           git diff --cached -U0 data/25-pikachu.json | head -c 1500 || true

@@ -419,7 +419,7 @@ def build(out_dir: Path, force: bool, workers: int) -> None:
 
 def copy_app(out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "app.js", "market-links.js", "cardmarket-resolver.js", "styles.css", "card-tilt.js", "card-tilt.css", "binder.js", "i18n.js", "price-pick.js", "collection-core.js", "collection-store.js", "collection-sync.js", "collection.js", "theme.css", "assets/pokemon-hero.webp", "assets/pokeball.svg", "assets/pullfolio-logo.webp", "assets/pullfolio-logo.svg", "assets/pullfolio-mark.svg", "assets/pullfolio-icon.svg", "assets/binder-charcoal.webp", "assets/binder-page.webp",
+    for name in ("index.html", "app.js", "market-links.js", "cardmarket-resolver.js", "styles.css", "card-tilt.js", "card-tilt.css", "binder.js", "i18n.js", "price-pick.js", "collection-core.js", "collection-store.js", "collection-sync.js", "price-history.js", "collection.js", "theme.css", "assets/pokemon-hero.webp", "assets/pokeball.svg", "assets/pullfolio-logo.webp", "assets/pullfolio-logo.svg", "assets/pullfolio-mark.svg", "assets/pullfolio-icon.svg", "assets/binder-charcoal.webp", "assets/binder-page.webp",
                  "assets/markets/tcgplayer.png", "assets/markets/ebay.png", "assets/markets/pricecharting.png", "assets/markets/cardmarket.png", "assets/markets/collectr.png",
                  "assets/backs/en.webp", "assets/backs/jp.webp", "assets/backs/jp-old.webp"):
         src = HERE / name
