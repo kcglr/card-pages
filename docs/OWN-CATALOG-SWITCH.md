@@ -465,15 +465,41 @@ Nothing maps them automatically. The app has no alias mechanism, so the
 
 ### Going live
 
-1. The source: builders restored, workflow with `catalog` and `seed_ref`,
-   app changes.
-2. The site's `history/` replaced with the history built here, like
-   334946a. It's built for both lists' product ids, so r14 loses no series
-   before the switch. The next catalog run keeps only PokéCottage's.
-3. "Weekly catalog refresh" by hand: `catalog = pokecottage`,
-   `seed_ref = 334946a`. First as a dry run, then for real.
-4. The app released through `cache/pages-repo` as r15.
-5. A live check in Chrome, Firefox and WebKit.
+1. Done: the source pushed (0b30e5e). It holds the restored builders, the
+   workflow with `catalog` and `seed_ref`, and the app changes.
+2. Done: the site's `history/` replaced with the history built here, like
+   334946a (site ba4ba4d). It covers both lists' product ids, so r14 lost no
+   series before the switch. The catalog run then kept only PokéCottage's.
+3. "Weekly catalog refresh" by hand, with `catalog = pokecottage` and
+   `seed_ref = 334946a`.
+   - **Dry run** (run 44134279486): the same numbers as the local build.
+     - 81,659 printings, 62,157 with a product id, 29,879 TCGdex stand-ins.
+     - Prices: 37,927 of 42,105 products.
+     - History: 54,306 series with 0 downloads.
+     - Details: 1,025 written.
+     - The sanity check passed: 64,786 → 81,659 printings.
+     - PriceCharting's step crashed partway: a cut-off response
+       (`http.client.IncompleteRead`) wasn't caught. It's allowed to fail,
+       so the seeded links were kept. Fixed after r15: `fetch_html` now
+       counts such a response as a failed set, which keeps its links.
+   - **Real run** (run 44139854321): put the list in the site (490e71c).
+     - `data/`, `details/`, `prices/` and `history/` are byte for byte the
+       local build's, apart from `index.json`'s timestamp.
+     - Against r13.5, every id and product id is the same.
+     - Against r14: 58,988 ids kept (3,661 with a different product id),
+       5,798 gone and 22,671 back (Chinese 16,602, Japanese 3,826,
+       English 2,243).
+     - PriceCharting answered 429 and kept its 39,883 links. Cardmarket
+       matched 25,303.
+4. Done: the app released through `cache/pages-repo` as r15 (750d7c3).
+   - It's built from 0b30e5e's committed files, so the accounts work
+     committed after it isn't included.
+   - Changed: `index.html`, `app.js`, `i18n.js`, `collection-core.js`,
+     `image-fallback.js`, `release.json` and `README.md`.
+   - A smoke test of the release in Chrome found PokéCottage's pictures,
+     prices, the new footer and the details' "First found in", with no
+     price-worker or tcgcsv.com requests.
+5. The live check after the push.
 
 ## How to reproduce
 
