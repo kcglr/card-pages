@@ -267,8 +267,26 @@ two browsers. B's binder must never show A's cards.
 - **The session stays.** The access token lasts an hour. The page refreshes
   it before it runs out, and when Supabase refuses it. Tabs share one
   sign-in.
-- **Sign out** ends the sign-in on this device only. My binder stays in this
-  browser.
+- **Signing out empties this device.** Sign out first saves anything the
+  account hasn't got yet, then clears My binder here (its cards and saved
+  daily prices; the weekly market history still draws the charts) and ends
+  the sign-in on this device. Every open tab shows the empty binder.
+  Signing in again brings the binder back from the account. GitHub sync,
+  if it was on here, is turned off too, or it would bring the cards back.
+  - If that save can't finish (offline, an error), nothing is cleared. The
+    card says "Your latest changes aren't in your account yet" and offers
+    Download a backup, Sign out anyway (the changes are lost on this device)
+    and Stay signed in.
+  - Signed out by Supabase (the sign-in ran out, or signed out everywhere):
+    the binder here is cleared only if everything in it was saved. If not,
+    it stays, with "You were signed out. Sign in again to save your
+    changes, or download a backup."
+  - How it knows: after each good save, this device keeps a fingerprint of
+    the binder it sent (`pullfolio.account.at`, `sig`). A binder that
+    differs from it has unsaved changes.
+  - Without an account (never signed in), nothing changes: My binder lives
+    in this browser, as before. Cards added while signed out stay, and go
+    into the account on the next sign-in.
 - **Saved daily prices stay on each device.** They never go to the account,
   so a binder stays far below the 10 MB limit (plan §2.3). Backups still
   include them.

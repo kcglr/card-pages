@@ -472,3 +472,119 @@ test('an old device finds the new binder started after the deletion: told "delet
   tablet.model.add(copyOf(6), '2026-11-17T11:00:00.000Z');
   assert.equal((await tablet.sync()).wrote, true);
 });
+
+/* ---- signing out empties the device (collection.js) ---- */
+
+test('the fingerprint follows what the account holds: cards, removals, settings; not when it was written', () => {
+  const a = new core.Model();
+  a.add(copyOf(1), '2026-11-17T10:00:00.000Z');
+  const sig = supa.docSig(a.doc);
+  assert.equal(supa.docSig(JSON.parse(JSON.stringify(a.doc))), sig, 'the same binder, the same fingerprint');
+  assert.equal(supa.docSig(Object.assign({}, a.doc, { updated: '2030-01-01T00:00:00.000Z' })), sig, 'when it was written does not count');
+  assert.equal(supa.docSig(Object.assign({}, a.doc, { local: { backupAt: '2026-11-17T12:00:00.000Z', changes: 0 } })), sig, 'a backup download is not a change for the account');
+  const b = new core.Model(JSON.parse(JSON.stringify(a.doc)));
+  b.add(copyOf(2), '2026-11-17T10:01:00.000Z');
+  assert.notEqual(supa.docSig(b.doc), sig, 'a new card');
+  const c = new core.Model(JSON.parse(JSON.stringify(a.doc)));
+  c.remove(c.doc.copies[0].uid, '2026-11-17T10:02:00.000Z');
+  assert.notEqual(supa.docSig(c.doc), sig, 'a removal');
+  const d = new core.Model(JSON.parse(JSON.stringify(a.doc)));
+  d.update(d.doc.copies[0].uid, { qty: 2 }, '2026-11-17T10:03:00.000Z');
+  assert.notEqual(supa.docSig(d.doc), sig, 'an edit');
+});
+
+test('unsaved: changes since the last save to the account; never saved from here, any card counts', () => {
+  const m = new core.Model();
+  assert.equal(supa.unsaved(m.doc, ''), false, 'an empty binder that was never saved has nothing to lose');
+  m.add(copyOf(1), '2026-11-17T10:00:00.000Z');
+  assert.equal(supa.unsaved(m.doc, ''), true, 'cards, and no save from this device: unsaved');
+  const saved = supa.docSig(m.doc);
+  assert.equal(supa.unsaved(m.doc, saved), false, 'just saved');
+  m.add(copyOf(2), '2026-11-17T10:05:00.000Z');
+  assert.equal(supa.unsaved(m.doc, saved), true, 'a card added after the save');
+});
+
+test('what a sign-out does to this device\'s binder', () => {
+  assert.equal(supa.afterSignOut('signout', false), 'clear', 'Sign out: cleared');
+  assert.equal(supa.afterSignOut('signout', true), 'clear', 'Sign out anyway: cleared (the person chose)');
+  assert.equal(supa.afterSignOut('expired', false), 'clear', 'signed out by Supabase, all saved: cleared');
+  assert.equal(supa.afterSignOut('expired', true), 'keep', 'signed out by Supabase with unsaved changes: never wiped without asking');
+  assert.equal(supa.afterSignOut('other-tab', false), 'reload', 'another tab signed out: read the binder again');
+  assert.equal(supa.afterSignOut('other-tab', true), 'reload');
+  assert.equal(supa.afterSignOut('deleted', false), 'none', '"Delete my data" clears on its own');
+  assert.equal(supa.afterSignOut('deleted-elsewhere', true), 'none');
+});
+
+function flowWith(states) {
+  // states: what unsaved() answers after each save; the first entry is before any save.
+  const log = [];
+  let saves = 0;
+  const o = {
+    unsaved: () => states[Math.min(saves, states.length - 1)],
+    save: () => { saves++; log.push('save'); return Promise.resolve(); },
+    leave: () => { log.push('leave'); return Promise.resolve(); }
+  };
+  return { o, log };
+}
+
+test('Sign out with everything saved: no save, cleared and signed out', async () => {
+  const { o, log } = flowWith([false]);
+  assert.equal(await supa.signOutFlow(o), 'out');
+  assert.deepEqual(log, ['leave']);
+});
+
+test('Sign out with unsaved changes: they are saved first, then cleared and signed out', async () => {
+  const { o, log } = flowWith([true, false]);
+  assert.equal(await supa.signOutFlow(o), 'out');
+  assert.deepEqual(log, ['save', 'leave']);
+});
+
+test('Sign out while a save is under way: that one finishes, the next carries the rest, then out', async () => {
+  const { o, log } = flowWith([true, true, false]);
+  assert.equal(await supa.signOutFlow(o), 'out');
+  assert.deepEqual(log, ['save', 'save', 'leave']);
+});
+
+test('a save that can\'t finish blocks the wipe: nothing is cleared, the person is asked', async () => {
+  const { o, log } = flowWith([true]); // offline: still unsaved after every save
+  assert.equal(await supa.signOutFlow(o), 'ask');
+  assert.ok(!log.includes('leave'), 'not cleared, not signed out');
+  assert.ok(log.filter(x => x === 'save').length <= 2, 'gives up after two saves');
+  // A save that throws is the same.
+  const thrown = { unsaved: () => true, save: () => Promise.reject(new Error('offline')), leave: () => { throw new Error('must not clear'); } };
+  assert.equal(await supa.signOutFlow(thrown), 'ask');
+});
+
+test('"Sign out anyway" clears without saving', async () => {
+  const { o, log } = flowWith([true]);
+  o.force = true;
+  assert.equal(await supa.signOutFlow(o), 'out');
+  assert.deepEqual(log, ['leave']);
+});
+
+test('against the account: the fingerprint of what a save sent; a card added during the save stays unsaved', async () => {
+  const sb = fakeSupabase();
+  const phone = device(sb, ALICE);
+  phone.model.add(copyOf(1), '2026-11-17T10:00:00.000Z');
+  let sent = '';
+  let late = false;
+  // What a save sends is the binder as it is at that moment (collection.js
+  // fingerprints it there); a card can come in right after.
+  const local = () => {
+    const doc = JSON.parse(JSON.stringify(phone.model.doc));
+    sent = supa.docSig(doc);
+    if (late) { late = false; phone.model.add(copyOf(2), '2026-11-17T10:01:00.000Z'); }
+    return { doc, history: null };
+  };
+  await sync.run(phone.client, local, phone.take);
+  assert.equal(supa.unsaved(phone.model.doc, sent), false, 'all saved');
+  late = true;
+  await sync.run(phone.client, local, phone.take);
+  assert.equal(supa.unsaved(phone.model.doc, sent), true, 'the card added during the save is still unsaved');
+  await sync.run(phone.client, local, phone.take);
+  assert.equal(supa.unsaved(phone.model.doc, sent), false);
+  // Signing out cleared the phone; signing in again brings the binder back.
+  const again = device(sb, ALICE);
+  await again.sync();
+  assert.deepEqual(again.cards(), ids(1, 2));
+});

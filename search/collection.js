@@ -797,7 +797,9 @@
   var Account = root.PullfolioAccount;
   var account = Account && Supa ? Account.create() : null;
   var accountsOn = !!account && account.enabled();
-  var ACCT_AT = "pullfolio.account.at"; // { uid, at }: this device's last good sync with the account
+  // { uid, at, sig }: this device's last good sync with the account, and the
+  // fingerprint of the binder it saved (Supa.docSig), to tell unsaved changes.
+  var ACCT_AT = "pullfolio.account.at";
   var acct = {
     state: "", // "", "busy", "ok" or a SyncError kind, as syncState
     at: "",
@@ -813,26 +815,35 @@
     advanced: false, // the GitHub panel is open
     menu: false, // the account card's "More" is open
     focusPending: false, // the top bar's account button was used: focus the card once drawn
+    leaving: false, // Sign out: saving first
+    leaveAsk: false, // the save before signing out couldn't finish: asking
+    uid: "", // who is (or was last) signed in here
+    outDone: null, // what a sign-out does to this device, once done
     note: "", // why this device was signed out (an i18n key)
+    noteMore: "", // and a second line to it (an i18n key)
     error: ""
   };
 
   function acctUser() { return account ? account.user() : null; }
   function sameUser(user) { var u = acctUser(); return !!u && !!user && u.id === user.id; }
 
-  function readAcctAt() {
-    var user = acctUser();
+  function readSaved(uid) {
     var v = null;
     try { v = JSON.parse(root.localStorage.getItem(ACCT_AT) || "null"); } catch (e) { v = null; }
-    return user && v && v.uid === user.id && typeof v.at === "string" ? v.at : "";
+    if (!uid || !v || v.uid !== uid) return { at: "", sig: "" };
+    return { at: typeof v.at === "string" ? v.at : "", sig: typeof v.sig === "string" ? v.sig : "" };
   }
-  function writeAcctAt(uid, at) {
+  function readAcctAt() { var user = acctUser(); return user ? readSaved(user.id).at : ""; }
+  function writeAcctAt(uid, at, sig) {
     try {
-      if (uid) root.localStorage.setItem(ACCT_AT, JSON.stringify({ uid: uid, at: at }));
+      if (uid) root.localStorage.setItem(ACCT_AT, JSON.stringify({ uid: uid, at: at, sig: sig || "" }));
       else root.localStorage.removeItem(ACCT_AT);
     } catch (e) { /* shown for this page only */ }
   }
+  // Changes here the account hasn't seen (any tab's: they share the binder).
+  function hasUnsaved(uid) { return Supa.unsaved(Store.model().doc, readSaved(uid).sig); }
   acct.at = readAcctAt();
+  acct.uid = acctUser() ? acctUser().id : "";
 
   function acctClient(uid) {
     var c = new Supa.Client(Account.PROJECT, function (refused) { return account.accessToken(refused); });
@@ -849,6 +860,8 @@
   // The account's binder is merged in (Sync.run calls this). Saved daily
   // prices don't travel with an account (collection-supabase.js).
   function takeAccount(doc) {
+    // Signed out meanwhile (another tab): nothing comes in any more.
+    if (!acctUser()) throw new Sync.SyncError("token");
     var before = Store.model().count();
     if (Sync.changes(Store.model().doc, doc)) {
       acct.applying = true;
@@ -865,13 +878,18 @@
     if (!user || acct.stopped) return Promise.resolve();
     if (acct.syncing) { acct.again = true; return acct.syncing; }
     setAcctState("busy");
+    var sent = ""; // the fingerprint of what this save sends
     acct.syncing = Store.ready.then(function () {
-      return Sync.run(acctClient(user.id), function () { return { doc: Store.model().doc, history: null }; }, takeAccount);
+      return Sync.run(acctClient(user.id), function () {
+        var doc = Store.model().doc;
+        sent = Supa.docSig(doc);
+        return { doc: doc, history: null };
+      }, takeAccount);
     }).then(function (r) {
       if (!sameUser(user)) return;
       account.markSeen(user.id, r.sha);
       acct.at = new Date().toISOString();
-      writeAcctAt(user.id, acct.at);
+      writeAcctAt(user.id, acct.at, sent);
       setAcctState("ok");
     }, function (err) {
       var kind = err && err.kind && err.kind !== "conflict" ? err.kind : "server";
@@ -946,14 +964,67 @@
     });
   }
 
-  function signOutHere() {
+  // Sign out: what isn't in the account yet is saved first; then the sign-in
+  // ends here and this device's binder is cleared (signing in again brings
+  // it back). A save that can't finish clears nothing: the card asks
+  // (leaveAskHtml). force: "Sign out anyway".
+  function signOutHere(force) {
+    var user = acctUser();
+    if (!user || acct.leaving) return;
+    acct.leaving = true;
+    acct.leaveAsk = false;
+    acct.error = "";
     clearTimeout(acct.timer);
     acct.timer = 0;
-    acct.menu = false;
-    account.signOut("local").then(function () {
-      toast(t("account.signedOut"));
+    drawSync('[data-sum="acct-out"]');
+    Supa.signOutFlow({
+      force: !!force,
+      unsaved: function () { return hasUnsaved(user.id); },
+      save: function () { return acctNow(); },
+      leave: function () { return leaveHere(); }
+    }).then(function (result) {
+      acct.leaving = false;
+      if (result === "ask") {
+        acct.leaveAsk = true;
+        acct.menu = true;
+        drawSync('[data-sum="acct-stay"]');
+      }
+    }, function (err) {
+      console.error(err);
+      acct.leaving = false;
+      drawSync('[data-sum="acct-out"]');
+    });
+  }
+
+  function leaveHere() {
+    var git = !!syncCfg;
+    return account.signOut("local").then(function () {
+      return acct.outDone; // afterOut() cleared this device
+    }).then(function () {
+      return Store.flush(); // the other tabs read it now
+    }).then(function () {
+      toast(t("account.signedOut") + (git ? " " + t("account.signedOutGit") : ""));
       drawSync('[data-sum="acct-in"]');
     });
+  }
+
+  // After a sign-out, what happens to this device's binder (Supa.afterSignOut).
+  function afterOut(reason, uid) {
+    var plan = Supa.afterSignOut(reason, hasUnsaved(uid));
+    if (plan === "clear") {
+      var git = !!syncCfg;
+      clearHere(uid);
+      if (reason === "expired") {
+        acct.note = "account.expiredCleared";
+        acct.noteMore = git ? "account.signedOutGit" : "";
+      }
+    } else if (plan === "keep") {
+      acct.note = "account.expiredKept";
+      acct.noteMore = "";
+    } else if (plan === "reload") {
+      return Store.reload().then(function () { drawSync(); });
+    }
+    drawSync();
   }
 
   // "Delete my data": the account's binder becomes the mark (stopping every
@@ -1038,6 +1109,18 @@
   // Buttons that are busy say so with aria-disabled, so focus stays on them.
   function busyAttr(busy) { return busy ? ' aria-disabled="true"' : ""; }
 
+  // Sign out couldn't save first: nothing is cleared until the person says.
+  function leaveAskHtml() {
+    return '<div class="mine-import is-error" role="group" aria-label="' + esc(t("account.signOut")) + '">' +
+      "<p>" + esc(t("account.leaveAsk")) + "</p>" +
+      '<p class="mine-import-help">' + esc(t("account.leaveHelp")) + "</p>" +
+      '<div class="mine-import-acts mine-more">' +
+        '<button type="button" class="mine-save" data-sum="acct-download">' + esc(t("account.leaveDownload")) + "</button>" +
+        '<button type="button" class="mine-chip" data-sum="acct-leave-anyway">' + esc(t("account.leaveAnyway")) + "</button>" +
+        '<button type="button" class="mine-textbtn" data-sum="acct-stay">' + esc(t("account.stay")) + "</button>" +
+      "</div></div>";
+  }
+
   function accountCardHtml() {
     var user = acctUser();
     var html;
@@ -1046,7 +1129,13 @@
         '<p class="acct-line">' + esc(t("account.short")) + "</p>" +
         '<button type="button" class="mine-save acct-google" data-sum="acct-in"' + busyAttr(acct.going) + ">" +
           esc(t(acct.going ? "account.going" : "account.google")) + "</button></div>";
-      if (acct.note) html += '<p class="mine-sync-status is-warn" role="status">' + esc(t(acct.note)) + "</p>";
+      if (acct.note) {
+        html += '<p class="mine-sync-status is-warn" role="status">' + esc(t(acct.note)) + (acct.noteMore ? " " + esc(t(acct.noteMore)) : "") + "</p>";
+        // Signed out with changes the account hasn't seen: they stay here.
+        if (acct.note === "account.expiredKept") {
+          html += '<div class="mine-more"><button type="button" class="mine-chip" data-sum="acct-download">' + esc(t("account.leaveDownload")) + "</button></div>";
+        }
+      }
       if (acct.error) html += '<p class="mine-error" role="alert">' + esc(acct.error) + "</p>";
       return html + '<p class="acct-privacy">' + esc(t("account.privacy")) + "</p>" + advancedHtml() + "</div>";
     }
@@ -1064,10 +1153,11 @@
     if (acct.error && !acct.confirm) html += '<p class="mine-error" role="alert">' + esc(acct.error) + "</p>";
     html += '<div class="acct-menu" id="acct-menu" role="group" aria-label="' + esc(t("account.menu")) + '"' + (acct.menu ? "" : " hidden") + ">";
     if (acct.confirm) html += confirmDeleteHtml();
+    else if (acct.leaveAsk) html += leaveAskHtml();
     else {
       html += '<div class="mine-more">' +
         '<button type="button" class="mine-chip" data-sum="acct-download">' + esc(t("account.download")) + "</button>" +
-        '<button type="button" class="mine-textbtn" data-sum="acct-out">' + esc(t("account.signOut")) + "</button>" +
+        '<button type="button" class="mine-textbtn" data-sum="acct-out"' + busyAttr(acct.leaving) + ">" + esc(t(acct.leaving ? "account.signingOut" : "account.signOut")) + "</button>" +
         '<button type="button" class="mine-textbtn" data-sum="acct-delete">' + esc(t("account.delete")) + "</button></div>";
     }
     return html + '<p class="acct-privacy">' + esc(t("account.pricesStay")) + "</p>" + advancedHtml() + "</div></div>";
@@ -1157,6 +1247,9 @@
       acct.confirm = false;
       acct.error = "";
       drawSync('[data-sum="acct-delete"]');
+    } else if (acct.leaveAsk) {
+      acct.leaveAsk = false;
+      drawSync('[data-sum="acct-out"]');
     } else if (acct.menu && !acct.confirm) {
       acct.menu = false;
       drawSync('[data-sum="acct-menu"]');
@@ -1173,8 +1266,10 @@
     account.onChange(function (event, detail) {
       if (event === "in") {
         accountsOn = true;
+        acct.uid = acctUser().id;
         acct.at = readAcctAt();
         acct.note = "";
+        acct.noteMore = "";
         acct.error = "";
         acct.first = true;
         acct.menu = false;
@@ -1186,7 +1281,9 @@
         acct.at = "";
         acct.menu = false;
         acct.confirm = false;
-        if (detail === "expired") acct.note = "account.expired";
+        acct.leaveAsk = false;
+        var uid = acct.uid;
+        acct.outDone = Store.ready.then(function () { return afterOut(detail, uid); });
       } else if (event === "error") {
         acct.going = false;
         var why = { expired: "account.err.slow", offline: "account.err.signinOffline", refused: "account.err.refused" }[detail];
@@ -1639,10 +1736,15 @@
     else if (act === "acct-menu") {
       if (acct.deleting) return;
       acct.menu = !acct.menu;
-      if (!acct.menu) { acct.confirm = false; acct.error = ""; }
+      if (!acct.menu) { acct.confirm = false; acct.leaveAsk = false; acct.error = ""; }
       drawSync('[data-sum="acct-menu"]');
     }
-    else if (act === "acct-out") signOutHere();
+    else if (act === "acct-out") signOutHere(false);
+    else if (act === "acct-leave-anyway") signOutHere(true);
+    else if (act === "acct-stay") {
+      acct.leaveAsk = false;
+      drawSync('[data-sum="acct-out"]');
+    }
     else if (act === "acct-download") downloadBackup(false);
     else if (act === "acct-delete") {
       acct.confirm = true;
