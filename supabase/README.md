@@ -253,12 +253,21 @@ two browsers. B's binder must never show A's cards.
   (or while signed in). `?accounts=0` hides them again, and the page is then
   exactly as before.
 - **Where it is.** A "Sign in" button in the top bar, between My binder and
-  EN/TR; once signed in, your initial with a dot for how saving is going
-  (green saved, amber saving, red not saved). It opens My binder at the
-  account card, right under the title: signed out, a line, "Sign in with
-  Google" and the privacy note; signed in, one row with "Save now" and
-  "More" (Download my data, Sign out, Delete my data). GitHub sync is under
-  "Advanced" in that card.
+  EN/TR. Once signed in, it shows your Google picture (or your initial) with
+  a dot for how saving is going: green saved, amber saving, red not saved,
+  grey offline. It opens a dropdown under it; nothing about the account is
+  in the page itself.
+  - Signed out: "Save your binder", a line, "Continue with Google" and the
+    privacy note.
+  - Signed in: your name and email, how saving is going ("Saved · 2 min
+    ago"; "Couldn't save · Try again" is the only "Save now" left), Sign out
+    and Delete my data. Their questions show inside the dropdown.
+  - "Advanced: sync with GitHub" at its foot opens the GitHub panel in My
+    binder.
+- **The picture.** Only an address on Google's own picture host
+  (`https://lh3.googleusercontent.com/…`) is kept, from the session's
+  `avatar_url` or `picture`, and it's shown with
+  `referrerpolicy="no-referrer"`. Anything else falls back to the initial.
 - **Google, through Supabase, with PKCE.** "Sign in with Google" sends the
   page to Supabase, which passes the person on to Google. Supabase then sends
   them back to the page with a one-time code. Only the tab that started the

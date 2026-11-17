@@ -335,6 +335,26 @@ test('only a real signed-in session is taken from storage', () => {
   assert.equal(account(auth, { storage: store }).acc.signedIn(), false);
 });
 
+test('the Google picture is kept only from Google\'s picture host', () => {
+  const auth = fakeAuth();
+  const withMeta = (meta) => {
+    const raw = auth.issue();
+    raw.user = Object.assign({}, raw.user, { user_metadata: Object.assign({ full_name: 'Kadir Çağlar' }, meta) });
+    return Acc.cleanSession(raw, T0 / 1000).user;
+  };
+  const good = 'https://lh3.googleusercontent.com/a/ACg8ocJ-x_Yz1=s96-c';
+  assert.equal(withMeta({ avatar_url: good }).avatar, good);
+  assert.equal(withMeta({ picture: good }).avatar, good, 'picture counts too');
+  assert.equal(withMeta({ avatar_url: 'nope', picture: good }).avatar, good, 'the first good one');
+  for (const bad of ['http://lh3.googleusercontent.com/a/x', 'https://lh3.googleusercontent.com.evil.example/a',
+    'https://evil.example/https://lh3.googleusercontent.com/a', 'https://lh3.googleusercontent.com/a"><script>',
+    'https://lh3.googleusercontent.com/a b', 'javascript:alert(1)', 'https://lh3.googleusercontent.com/' + 'a'.repeat(2100), 42, null]) {
+    assert.equal('avatar' in withMeta({ avatar_url: bad }), false, String(bad).slice(0, 80));
+  }
+  assert.equal('avatar' in withMeta({}), false, 'no picture: no avatar');
+  assert.equal(Acc.avatarUrl(good), good);
+});
+
 test('in a private window that refuses storage, signing in still works for this page', async () => {
   const auth = fakeAuth();
   const tab = storage();
