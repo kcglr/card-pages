@@ -11,12 +11,13 @@ const jungle = { name: 'Vaporeon', lang: 'ENG', productId: '45123' };
 test('a 1st Edition card takes the 1st Edition holo row', () => {
   const card = { ...jungle, variant: '1st Edition', rarity: '1st Edition' };
   const price = pick.price(card, sample['45123'], false);
-  assert.deepEqual(price, { headline: '$312.49', value: 312.49, subtype: '1st Edition Holofoil', kind: 'market', range: '$169.99–$239.99' });
+  assert.deepEqual(price, { headline: '$312.49', value: 312.49, subtype: '1st Edition Holofoil', kind: 'market', direct: '' });
 });
 
 test('an Unlimited holo takes the Unlimited Holofoil row', () => {
   const card = { ...jungle, variant: 'Holo', rarity: 'Holo' };
   assert.equal(pick.price(card, sample['45123'], false).value, 51.86);
+  assert.equal(pick.price(card, sample['45123'], false).direct, '$40', 'the cheapest TCGplayer Direct listing beside it');
   assert.equal(pick.pickPriceRow(card, sample['45123'], false).subTypeName, 'Unlimited Holofoil');
 });
 
@@ -54,20 +55,21 @@ const charizard = { productId: 106999, prices: charizardRows, preferred: chariza
 const shadowless = { id: '6-base1-4-shadowless', name: 'Charizard', lang: 'ENG', variant: '2nd Print (Shadowless)', rarity: '2nd Print (Shadowless)', productId: '106999' };
 
 test('Shadowless Charizard takes Unlimited Holofoil, not the $100,000 1st Edition listing', () => {
-  assert.deepEqual(pick.price(shadowless, charizard, true), { headline: '$2,172.24', value: 2172.24, subtype: 'Unlimited Holofoil', kind: 'market', range: '' });
+  assert.deepEqual(pick.price(shadowless, charizard, true), { headline: '$2,172.24', value: 2172.24, subtype: 'Unlimited Holofoil', kind: 'market', direct: '' });
   // price-history.js passes today's rows without a `preferred` row.
   assert.equal(pick.pickPriceRow(shadowless, { prices: charizardRows }, true).subTypeName, 'Unlimited Holofoil');
 });
 
 test('a card that asks for 1st Edition still takes the 1st Edition row', () => {
   const card = { ...shadowless, variant: '1st Edition (Shadowless)', rarity: '1st Edition (Shadowless)' };
-  const price = pick.price(card, charizard, true);
-  assert.deepEqual([price.subtype, price.headline, price.kind], ['1st Edition Holofoil', '$100,000', 'mid']);
+  assert.equal(pick.pickPriceRow(card, charizard, true).subTypeName, '1st Edition Holofoil');
+  // Its only figure is a $100,000 listing with no sales: no price is shown.
+  assert.equal(pick.price(card, charizard, true), null);
 });
 
 test('a 1st Edition or reverse row stands in only when no other row has a price', () => {
   const firstOnly = { prices: charizardRows.map((r) => (r.subTypeName === 'Unlimited Holofoil' ? { ...r, ...zero } : r)), preferred: charizardFirst };
-  assert.equal(pick.price(shadowless, firstOnly, true).subtype, '1st Edition Holofoil');
+  assert.equal(pick.pickPriceRow(shadowless, firstOnly, true).subTypeName, '1st Edition Holofoil');
   assert.equal(pick.price(shadowless, firstOnly, false), null);
 
   const reverse = { subTypeName: 'Reverse Holofoil', marketPrice: 9 };
@@ -83,11 +85,15 @@ test('a reverse holo with no priced reverse row skips a 1st Edition row', () => 
   assert.equal(pick.price(card, { prices: rows }, true).subtype, 'Holofoil');
 });
 
-test('market price first, then mid, then the lowest listing', () => {
+test('the market price, else the cheapest TCGplayer Direct listing, never the low or mid', () => {
   const rows = (row) => ({ prices: [Object.assign({ subTypeName: 'Normal' }, row)] });
   const card = { name: 'X', variant: 'Standard' };
-  assert.equal(pick.price(card, rows({ marketPrice: 2, midPrice: 3, lowPrice: 1 }), false).kind, 'market');
-  assert.equal(pick.price(card, rows({ marketPrice: 0, midPrice: 3, lowPrice: 1 }), false).kind, 'mid');
+  assert.deepEqual(pick.price(card, rows({ marketPrice: 2, midPrice: 3, lowPrice: 1, directLowPrice: 2.5 }), false),
+    { headline: '$2.00', value: 2, subtype: 'Normal', kind: 'market', direct: '$2.50' });
+  assert.deepEqual(pick.price(card, rows({ marketPrice: 0, midPrice: 3, lowPrice: 1, directLowPrice: 3.9 }), false),
+    { headline: '$3.90', value: 3.9, subtype: 'Normal', kind: 'direct', direct: '' });
+  assert.equal(pick.price(card, rows({ marketPrice: 0, midPrice: 3, lowPrice: 1 }), false), null, 'no sales, no Direct listing');
+  // The low and mid still help choose the printing's row.
   assert.deepEqual(pick.bestAmount({ lowPrice: 1 }), { kind: 'low', value: 1 });
   assert.equal(pick.price(card, rows({}), false), null);
   assert.equal(pick.price(card, null, true), null);
