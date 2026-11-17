@@ -166,7 +166,7 @@ def resolve_cardmarket(card: dict) -> dict:
                 if candidate:
                     candidates.append(candidate)
         elif item["lang"] == "JP":
-            # PokéCottage Japanese IDs include the official Japanese set code.
+            # Japanese card ids include the official Japanese set code.
             match = re.fullmatch(r"(\d+)-jpn_([a-zA-Z0-9]+)-[^-]+-.+", str(card.get("id") or ""))
             if not match:
                 return result

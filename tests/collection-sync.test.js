@@ -4,7 +4,7 @@ const core = require('../search/collection-core.js');
 const sync = require('../search/collection-sync.js');
 
 const TOKEN = 'github_pat_TESTONLY0000000000000000';
-const IMG = 'https://pokecottagecdn.com/mastersets/images/cards/vaporeon__thumb.webp';
+const IMG = 'https://assets.tcgdex.net/en/base/base2/12/low.webp';
 const REPO = sync.parseRepo('kcglr/pullfolio-binder');
 
 function card(n) {

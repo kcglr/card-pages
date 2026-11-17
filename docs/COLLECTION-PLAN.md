@@ -39,8 +39,11 @@ will drift, because another session is editing `search/` too.
 - **Card keys.** Each Pokémon has one file, `data/<key>.json`, with a key
   like `134-vaporeon`, which is the National Dex number plus a slug. Each card
   in it has an `id` such as `134-base2-12-firstEdition` or
-  `134-jpn_b02-23-holo`. That id is PokéCottage's own id, copied as it is by
-  `search/build_index.py` (`slim_card`). One id is one printing: language,
+  `134-jpn_b02-23-holo`. That id was PokéCottage's own id, copied as it is by
+  `search/build_index.py` (`slim_card`). Since the switch to our own list
+  (2026-11-17, not live yet), `search/build_catalog.py` keeps every id it can
+  through `search/catalog-ids.json`, and new printings get ids in the same
+  style (docs/OWN-CATALOG-SWITCH.md). One id is one printing: language,
   set, number and variant together. So 1st Edition, Unlimited and Reverse
   Holo of the same card are different ids. We don't control these ids (see
   §5).
@@ -51,9 +54,10 @@ will drift, because another session is editing `search/` too.
 - **Catalog version.** `data/index.json` has an `updated` stamp, currently
   `2026-11-16T05:15:20+0300`, which changes with every rebuild. The catalog
   has 1,025 Pokémon and 81,659 printings.
-- **Prices.** `fetchPrices()` asks PokéCottage's TCGplayer price service
+- **Prices.** `fetchPrices()` asked PokéCottage's TCGplayer price service
   (`pokecottage-prices.hello-cfb.workers.dev/prices`) for product ids, 80 per
-  request and 2 requests at a time. `pickPriceRow()` and `applyPriceToCard()`
+  request and 2 requests at a time. Since the switch it reads the site's own
+  daily files, `prices/<key>.json`, built from TCGCSV. `pickPriceRow()` and `applyPriceToCard()`
   then pick the row that matches the printing's subtype (1st Edition, Reverse
   Holo, Unlimited and so on) and take the market price, else the mid price,
   else the lowest listing. The rule needs the card's `name`, `variant`,
@@ -327,7 +331,8 @@ A graded copy's condition looks like
   backup of what's there.
 - **Imported files are untrusted.** Check the format and version, cap the
   size, clamp numbers, and escape every string on render (`escapeHtml` is
-  already used everywhere). Only keep image URLs on `pokecottagecdn.com` and
+  already used everywhere). Only keep image URLs on the catalog's picture
+  hosts (`pokecottagecdn.com` then; TCGdex and TCGplayer since the switch) and
   re-take them from the catalog when the card is matched. Version 2 and
   later get a migration function, with tests.
 - **Sync merge (D):** per entry, the newer `updated` wins. Tombstones win
@@ -552,7 +557,8 @@ source 2), movers are ready after 7 days whether you visit or not.
 ## 5. Catalog updates
 
 The weekly rebuild (the external "card bots" job, Mondays around 05:00
-Istanbul time) rewrites `data/`. Ids come from PokéCottage, so they usually
+Istanbul time) rewrites `data/`. Ids came from PokéCottage; since the switch
+`search/catalog-ids.json` carries them from week to week. They usually
 stay the same, but a set code, a variant name or a Pokémon's slug can
 change. Saved cards stay matched like this:
 
@@ -1206,7 +1212,9 @@ Built on 2026-11-17 and published the same day as release r12 (site commit
   `pokecottage-prices.hello-cfb.workers.dev`, a service this site borrows.
   A daily job from GitHub's servers would be a new kind of traffic to it,
   so that's a choice for you. With the history now synced, the only gap is
-  days when no device opens the site.
+  days when no device opens the site. **Since 2026-11-17 (not live yet):**
+  the site's own daily price files (`prices.yml`) replace that service, so
+  a daily snapshot Action no longer touches anyone else's server.
 - The plan's *Backup & sync* panel is two pieces: backups stay as they were,
   and sync has its own chip.
 

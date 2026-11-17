@@ -61,8 +61,8 @@ node --test tests/market-links.test.js tests/cardmarket-resolver.test.js tests/c
 ## Troubleshooting
 
 - **Port already in use:** open the existing local app or run `start.cmd -Port 8001`.
-- **Catalog fails to load:** check the internet connection and reload. Initial catalog requests need access to `kcglr.github.io`; images and prices use PokéCottage and exchange-rate services.
+- **Catalog fails to load:** check the internet connection and reload. Initial catalog requests need access to `kcglr.github.io`; pictures come from TCGdex and TCGplayer, prices from the site's own daily files, and the lira rate from an exchange-rate service.
 - **Missing Python packages:** rerun `setup.ps1` using the command above. No virtual-environment activation is required.
-- **No prices for some cards:** upstream coverage varies, especially for Chinese and special printings. Their market search links still work.
+- **No prices for some cards:** TCGplayer's coverage varies, especially for Japanese and special printings. Their market search links still work.
 
 The server listens only on `127.0.0.1`. Publishing remains a separate Bash workflow; the Windows launcher never publishes or schedules updates.

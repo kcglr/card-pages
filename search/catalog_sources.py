@@ -11,7 +11,7 @@ Two open sources, each saved in its own folder under cache/own-catalog/:
   our own User-Agent, one request at a time 100–350 ms apart, and later runs
   fetch only the groups whose `modifiedOn` changed, with If-Modified-Since.
 
-Every request sends prices.USER_AGENT.
+Every request sends USER_AGENT.
 """
 from __future__ import annotations
 
@@ -31,11 +31,8 @@ from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-import prices  # noqa: E402
-
-USER_AGENT = prices.USER_AGENT
+# Say who we are, as TCGCSV's guidelines ask, instead of passing for a browser.
+USER_AGENT = "Pullfolio-catalog/1.0 (+https://kcglr.github.io/card-pages)"
 CACHE = ROOT / "cache" / "own-catalog"
 TCGDEX_ZIP_URL = "https://codeload.github.com/tcgdex/cards-database/zip/refs/heads/master"
 TCGCSV = "https://tcgcsv.com"

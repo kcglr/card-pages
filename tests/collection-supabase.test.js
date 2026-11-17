@@ -5,7 +5,7 @@ const sync = require('../search/collection-sync.js');
 const supa = require('../search/collection-supabase.js');
 
 const PROJECT = 'https://abcdefghijklmnop.supabase.co';
-const IMG = 'https://pokecottagecdn.com/mastersets/images/cards/vaporeon__thumb.webp';
+const IMG = 'https://assets.tcgdex.net/en/base/base2/12/low.webp';
 const ALICE = '0b6f2f4e-5a43-4d8a-9c3e-1f0a2b3c4d5e';
 const BORA = '7c1d9e2a-3b4f-4e6a-8d0c-9f8e7d6c5b4a';
 

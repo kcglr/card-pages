@@ -113,8 +113,9 @@ then TCGdex's.
 
 ### What is still missing
 
-- **Chinese.** Neither source has Chinese cards. `--carry-chinese` keeps
-  today's 16,602 printings, which are PokéCottage data, until there's another source.
+- **Chinese.** Neither source has Chinese cards. `--carry-chinese` kept
+  today's 16,602 printings, which are PokéCottage data. Since the switch
+  (2026-11-17) the option is gone and Chinese goes (docs/OWN-CATALOG-SWITCH.md).
 - **Japanese Unlimited prints of 2007–2016 sets.** About 1,100 printings are
   lost (729 Standard, 338 Holo): PokéCottage lists both 1st Edition and
   Unlimited, while TCGplayer only sells "1st Edition" for these products and
@@ -140,6 +141,11 @@ then TCGdex's.
   stop a bad weekly build.
 
 ## Before the switch
+
+**Done on 2026-11-17, not live yet** (docs/OWN-CATALOG-SWITCH.md): pictures (1),
+prices (3), the crosswalk saved in the switching build (4), and `catalog.yml`
+rewritten for the new builder (5; waiting for your OK to push). The moves in
+(2) are listed there and still need a look.
 
 1. **Pictures.**
    - `collection-core.js` keeps saved pictures only from PokéCottage (`IMAGE_HOST`).

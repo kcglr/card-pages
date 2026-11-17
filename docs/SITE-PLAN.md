@@ -28,6 +28,12 @@ They change, so check them again before paying for anything.
 | Market links | PriceCharting, Cardmarket, Collectr, eBay | Links only. Fine. |
 | Your binder | IndexedDB in the browser, plus backups | Fine, and it stays. |
 
+**Switch built 2026-11-17, not live yet:** the card list comes from TCGdex and
+TCGCSV, pictures from TCGdex and TCGplayer, and prices from our own daily files
+built from TCGCSV. Nothing comes from PokéCottage, and Chinese cards go. The
+table above is the live site until the switch goes out
+(docs/OWN-CATALOG-SWITCH.md).
+
 The site today is 3,117 files and 81 MB: `data/` 51 MB, `links/` 10 MB,
 `details/` 8 MB, plus the app. The price history adds one file per Pokémon,
 26 MB in all (built 2026-11-17: 145 weeks for all 1,025 Pokémon).
@@ -188,6 +194,10 @@ Most of the sync is already built for r12, and it carries over:
 
 ## 4. The data we borrow
 
+**Changed on 2026-11-17:** nothing from PokéCottage, since a paid service may
+come later. The switch is built locally (docs/OWN-CATALOG-SWITCH.md). The
+PokéCottage notes below are kept as the reasons.
+
 - **Catalog (PokéCottage):** ask them before going public, and offer credit
   and a link.
   - **Their terms (no date given)** grant a revocable licence for personal,
@@ -248,15 +258,17 @@ Most of the sync is already built for r12, and it carries over:
     tools generally show card images to identify cards.
 - **Today's prices: our own, from TCGCSV.**
   - TCGCSV publishes every TCGplayer price daily, free.
-  - A daily job turns that into one small price file per Pokémon and puts it
-    on Cloudflare (Pages or R2), outside git, so the repo doesn't grow by
-    1,025 files a day.
+  - A daily job turns that into one small price file per Pokémon.
   - The site then needs no price worker at all, ours or anyone's.
+  - **Built 2026-11-17, not live yet:** `.github/workflows/prices.yml` runs
+    `search/build_prices.py` daily and commits `prices/` to the site (4.5 MB;
+    only changed files). Git grows by about 100–150 MB a year. Moving the
+    files to Cloudflare, outside git, stays an option for later.
 - **Price history:** the weekly TCGCSV files being built now, from the same
   pipeline.
 - **A footer line:** "Prices from TCGplayer via TCGCSV. Card data from
-  PokéCottage. Not affiliated with Nintendo, Creatures, GAME FREAK or The
-  Pokémon Company."
+  TCGdex and TCGCSV. Not affiliated with Nintendo, Creatures, GAME FREAK or
+  The Pokémon Company."
 
 ## 5. Privacy and the law
 
@@ -329,9 +341,11 @@ history is finished first.
 - The KVKK standard contract and its notification.
 
 **D. Our own data (about 2–3 days)**
-- Daily price files from TCGCSV, replacing the borrowed price worker.
-- Ask PokéCottage about the catalog and images, and act on the answer.
-- The footer credits.
+- Daily price files from TCGCSV, replacing the borrowed price worker
+  (built 2026-11-17, not live yet).
+- Our own card list and pictures instead of PokéCottage's (built 2026-11-17,
+  not live yet; docs/OWN-CATALOG-SWITCH.md).
+- The footer credits (done in the switch).
 
 **E. Open it**
 - Supabase Pro.
@@ -382,17 +396,19 @@ history is finished first.
 - **#4:** still open. Bindr was checked and ruled out (docs/NAME-OPTIONS.md);
   Kartoda is the top pick.
 - **#6:** build our own card list (docs/CARD-LIST-OPTIONS.md) so nothing
-  depends on PokéCottage in the end. Until the missing cards are sorted, the
-  site keeps using PokéCottage. No contact with PokéCottage for now.
+  depends on PokéCottage in the end. No contact with PokéCottage.
+  **Changed later the same day:** remove everything from PokéCottage now,
+  because a paid service may come later. Chinese goes with it. Built locally
+  and waiting for your yes (docs/OWN-CATALOG-SWITCH.md).
 
 ## 10. Files this will touch
 
 - `search/collection-sync.js`: the Supabase client beside the GitHub one.
   The saved daily prices stop going into the synced file.
 - `search/collection-core.js`: `IMAGE_HOST` keeps a copy's image links only
-  from `pokecottagecdn.com`. Any new image source has to be added there.
-- `search/app.js`: `PRICE_URL` points at the borrowed price worker. It moves
-  to our own price files (§4).
+  from TCGdex and TCGplayer (since the switch). Any new image source has to
+  be added there.
+- `search/app.js`: prices come from our own files, `prices/<key>.json` (§4).
 - `search/collection.js`: the account panel. The GitHub panel moves under
   "Advanced".
 - `search/i18n.js`, `search/theme.css`, `search/index.html`: the account

@@ -6,12 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import local_server
-import prices
-
-
-class WindowsCompatibilityTests(unittest.TestCase):
-    def test_istanbul_date_is_portable(self):
-        self.assertEqual(prices.format_date("2026-11-04T22:30:00Z"), "5 Nov 2026")
 
 
 class LocalServerTests(unittest.TestCase):
@@ -19,9 +13,14 @@ class LocalServerTests(unittest.TestCase):
         for path in ("/.venv/pyvenv.cfg", "/prices.py", "/sample/../README.md", "/out/grid.html", "/cache/local-catalog/index.json"):
             self.assertIsNone(local_server.static_path(path))
         self.assertEqual(local_server.static_path("/app.js"), local_server.SEARCH / "app.js")
-        for path in ("theme.css", "binder.js", "i18n.js", "assets/pokemon-hero.webp", "assets/pokeball.svg", "assets/pullfolio-logo.webp", "assets/pullfolio-logo.svg", "assets/pullfolio-mark.svg", "assets/pullfolio-icon.svg", "assets/binder-charcoal.webp", "assets/binder-page.webp"):
+        for path in ("theme.css", "binder.js", "i18n.js", "assets/pullfolio-logo.svg", "assets/pullfolio-icon.svg", "assets/binder-charcoal.webp", "assets/binder-page.webp"):
             self.assertEqual(local_server.static_path("/" + path), local_server.SEARCH / path)
         self.assertIsNone(local_server.static_path("/assets/../../README.md"))
+        # Removed from the site on 2026-11-17: the page no longer used them.
+        self.assertIsNone(local_server.static_path("/assets/pokeball.svg"))
+        for path in ("/links/134-vaporeon.json", "/details/134-vaporeon.json", "/prices/134-vaporeon.json"):
+            self.assertEqual(local_server.static_path(path), local_server.SEARCH / "dist" / path.lstrip("/"))
+        self.assertIsNone(local_server.static_path("/prices/../app.js"))
 
     def test_every_page_file_is_served_and_built(self):
         # A script or stylesheet the page loads but a list leaves out works on
@@ -30,7 +29,7 @@ class LocalServerTests(unittest.TestCase):
         page = (local_server.SEARCH / "index.html").read_text(encoding="utf-8")
         names = sorted(set(re.findall(r'(?:src|href)="([a-z0-9-]+\.(?:js|css))(?:\?v=\d+)?"', page)))
         self.assertIn("collection.js", names)
-        build = (local_server.SEARCH / "build_index.py").read_text(encoding="utf-8")
+        build = (local_server.SEARCH / "build_site.py").read_text(encoding="utf-8")
         for name in names:
             with self.subTest(name=name):
                 self.assertEqual(local_server.static_path("/" + name), local_server.SEARCH / name)

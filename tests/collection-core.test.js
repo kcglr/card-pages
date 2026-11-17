@@ -4,13 +4,13 @@ const core = require('../search/collection-core.js');
 
 const NOW = '2026-11-16T19:00:00.000Z';
 const LATER = '2026-11-17T08:00:00.000Z';
-const IMG = 'https://pokecottagecdn.com/mastersets/images/cards/vaporeon__thumb.webp';
+const IMG = 'https://assets.tcgdex.net/en/base/base2/12/low.webp';
 
 // Jungle Vaporeon as the catalog files it: 1st Edition, Unlimited and the
 // "No Symbol" misprint share TCGplayer product 45123.
 function jungle() {
   const base = { name: 'Vaporeon', lang: 'ENG', set: 'Jungle · 12/64', setName: 'Jungle', cardNumber: '12/64',
-    released: '1999-06-15', image: IMG, imageLarge: IMG.replace('thumb', 'large'), productId: '45123' };
+    released: '1999-06-15', image: IMG, imageLarge: IMG.replace('low', 'high'), productId: '45123' };
   return {
     key: '134-vaporeon',
     cards: [
@@ -33,10 +33,21 @@ test('a snapshot keeps what pricing and display need, and whether the product is
   const snap = core.snapOf(data.cards[0], core.pidCounts(data.cards));
   assert.deepEqual(snap, {
     name: 'Vaporeon', lang: 'ENG', set: 'Jungle', no: '12/64', variant: '1st Edition', rarity: '1st Edition',
-    released: '1999-06-15', pid: '45123', pidUnique: false, img: IMG, imgL: IMG.replace('thumb', 'large')
+    released: '1999-06-15', pid: '45123', pidUnique: false, img: IMG, imgL: IMG.replace('low', 'high')
   });
   assert.equal(core.snapOf(data.cards[3], core.pidCounts(data.cards)).pidUnique, true);
   assert.equal(core.snapOf(data.cards[4], core.pidCounts(data.cards)).pid, '');
+});
+
+test('saved pictures are kept only from TCGdex and TCGplayer, so an old PokéCottage one is dropped', () => {
+  const data = jungle();
+  const tp = 'https://tcgplayer-cdn.tcgplayer.com/product/45123_in_400x400.jpg';
+  const old = 'https://pokecottagecdn.com/mastersets/images/cards/vaporeon__thumb.webp';
+  const keep = core.snapOf(Object.assign({}, data.cards[0], { image: tp }), core.pidCounts(data.cards));
+  assert.equal(keep.img, tp);
+  const gone = core.snapOf(Object.assign({}, data.cards[0], { image: old, imageLarge: old }), core.pidCounts(data.cards));
+  assert.equal(gone.img, '');
+  assert.equal(gone.imgL, '');
 });
 
 test('a copy is cleaned: quantity clamped, unknown grades and currencies fixed, foreign images dropped', () => {
@@ -119,7 +130,7 @@ test('reconciling with a rebuilt catalog: refresh, move, mark unmatched, never d
     core.cleanCopy(copyOf(data.cards[4]), NOW) // gone from the catalog
   ];
   const next = jungle();
-  next.cards[0].image = IMG.replace('vaporeon', 'vaporeon2');
+  next.cards[0].image = IMG.replace('/12/', '/13/');
   next.cards[1].id = '134-base2-12-unlimitedHolo';
   next.cards[3].id = '134-jpn_b02-023-holo';
   next.cards[3].setName = 'Pokemon Jungle (Expansion Pack)';

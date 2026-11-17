@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Our own card list, built from open sources, beside the live catalog.
+"""The site's card list, built from open sources.
 
-Writes the files search/build_index.py writes today, in the same format:
-data/<key>.json, data/index.json and details/<key>.json (illustrator and
-series), from TCGdex (the GitHub zip) and TCGplayer via TCGCSV (categories 3
-and 85). docs/CARD-LIST-OPTIONS.md §6 and §7 has the plan.
+Writes data/<key>.json, data/index.json and details/<key>.json (illustrator
+and series) from TCGdex (the GitHub zip and, for sets newer than it, the live
+API) and TCGplayer via TCGCSV (categories 3 and 85).
+docs/CARD-LIST-OPTIONS.md §6 and §7 has the plan, docs/OWN-CATALOG-SWITCH.md
+the switch from the PokéCottage list.
 
-Nothing here publishes. The site keeps using PokéCottage until the missing
-cards are sorted; this build only writes into --out and its reports.
+Nothing here publishes: it writes into --out and its reports. The weekly
+catalog Action (.github/workflows/catalog.yml) copies data/ and details/ into
+the site.
 
     python -I search/build_catalog.py --out cache/own-catalog/dry-run
     python -I search/build_catalog.py --offline --out ...      # caches only, no requests
     python -I search/build_catalog.py --only 134-vaporeon ...  # a few Pokémon
+    python -I search/build_catalog.py --out search/dist --save-ids --strict   # the weekly build
 
 Each run:
 1. revalidates the TCGdex zip (ETag) and syncs TCGCSV (last-updated.txt, at
@@ -1235,7 +1238,7 @@ def guards(previous_index: dict, new_index: dict, comparison: dict, allow_shrink
             bad.append(key)
     out.append({"guard": "no Pokémon may lose more than 20% of its printings" +
                 ("" if carry_cn else " (English and Japanese)"), "failing": len(bad),
-                "examples": bad[:25], "ok": not bad})
+                "examples": bad[:25], "ok": not bad or allow_shrink, "allowShrink": allow_shrink})
     if previous_rate is not None and new_rate is not None:
         out.append({"guard": "TCGplayer match rate may drop by at most 2 points (English and Japanese)",
                     "today": round(previous_rate * 100, 2), "new": round(new_rate * 100, 2),
@@ -1319,12 +1322,9 @@ def run(args) -> dict:
         previous = {k: v for k, v in previous.items() if k in only}
     overrides = src.read_json(Path(args.overrides), {}) or {}
     override_notes = apply_overrides(cards_by_key, overrides, species)
-    carry = {}
-    if args.carry_chinese:
-        for key, data in previous.items():
-            cn = [c for c in data.get("cards") or [] if c.get("lang") == "CN"]
-            if cn:
-                carry[key] = cn
+    # Chinese printings came only from PokéCottage, and no open source has
+    # them (TCGdex's Simplified Chinese sets list no cards), so none are kept.
+    carry: dict[str, list] = {}
     index = write_outputs(out, cards_by_key, species, carry)
     src.write_json(out / "pairing.json.gz", {key: [
         [c["id"], c.get("_rule", ""), c["lang"], c["variant"], c["setName"], c["cardNumber"], c["productId"],
@@ -1335,15 +1335,16 @@ def run(args) -> dict:
         "Card data: TCGdex cards-database, https://github.com/tcgdex/cards-database, and TCGdex's API, "
         "https://api.tcgdex.net\n\n" + lic +
         "\n\nPictures: TCGdex (English first) and TCGplayer (Japanese first; English when TCGdex has none).\n"
-        "Prices and product ids: TCGplayer, via TCGCSV (https://tcgcsv.com).\n", encoding="utf-8")
+        "Prices and product ids: TCGplayer, via TCGCSV (https://tcgcsv.com).\n"
+        "Cardmarket links: TCGdex's Cardmarket product mappings (the same licence as above).\n", encoding="utf-8")
     save_ids(out / "catalog-ids.json", new_walk)
     if args.save_ids:
         save_ids(Path(args.ids), new_walk)
-    comparison = compare(previous, cards_by_key, pairs, bool(args.carry_chinese))
+    comparison = compare(previous, cards_by_key, pairs, False)
     all_new = [c for cards in cards_by_key.values() for c in cards]
     all_old = [c for d in previous.values() for c in d.get("cards") or []]
     checks = guards(previous_index if not args.only else {}, index, comparison, args.allow_shrink,
-                    match_rate(all_old), match_rate(all_new), bool(args.carry_chinese))
+                    match_rate(all_old), match_rate(all_new), False)
     sources = Counter((c["lang"], c.get("_from", "")) for c in all_new)
     report = {
         "built": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "seconds": round(time.time() - started),
@@ -1419,12 +1420,15 @@ def main(argv=None) -> None:
     parser.add_argument("--offline", action="store_true", help="no requests; use the caches as they are")
     parser.add_argument("--force-sync", action="store_true", help="ignore TCGCSV's daily limit and saved dates")
     parser.add_argument("--only", nargs="*", help="species keys to build")
-    parser.add_argument("--carry-chinese", action="store_true",
-                        help="copy Chinese printings from --previous unchanged (no open source has them)")
-    parser.add_argument("--allow-shrink", action="store_true", help="one-time: allow the first run's shrink")
+    parser.add_argument("--allow-shrink", action="store_true",
+                        help="one-time: allow the switch's shrink (overall and per Pokémon)")
+    parser.add_argument("--strict", action="store_true", help="exit with an error when a guard fails")
     args = parser.parse_args(argv)
     report = run(args)
     log(json.dumps({k: report[k] for k in ("counts", "byLanguage", "guards", "comparison")}, ensure_ascii=False, indent=1))
+    failing = [g["guard"] for g in report["guards"] if not g["ok"]]
+    if args.strict and failing:
+        raise SystemExit("guards failed, not publishing: " + "; ".join(failing))
 
 
 if __name__ == "__main__":

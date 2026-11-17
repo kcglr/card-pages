@@ -6,8 +6,7 @@ name belongs to another card site). The brand name lives in one place,
 
 The public search app uses `search/theme.css` on top of the shared card styles.
 Keep `theme.css`, `i18n.js`, `binder.js` and `assets/` alongside `index.html`
-when publishing. The catalog builder (`build_index.py copy_app`) includes
-them. The Windows server serves the same files from `search/`.
+when publishing. `search/build_site.py` copies them next to the data. The Windows server serves the same files from `search/`.
 
 ## Brand and binder assets
 
@@ -24,10 +23,10 @@ locally:
 | `binder-charcoal.webp` | binder fabric under the sprite print (`--fabric`) | Higgsfield `7fd6cf47-1021-4707-92ea-4fddf8e1c662` | black leather tile lifted to charcoal (×1.25 + 28), 512 px WebP, shown at 384 px |
 | `binder-page.webp` | binder pages (`--page-paper`) | Higgsfield `ef931eda-b890-4c0b-b530-dbbc74c07bab` | mirrored 2×2, grain contrast raised 2.4× so it survives compression, 512 px WebP |
 
-The page no longer references the first Higgsfield logo, but it stays in
-`assets/` so the live site keeps serving it:
-- the `pullfolio-logo.webp` sticker (job `424b0321-fc05-48f9-8297-38c05d3d73bb`);
-- the `pullfolio-mark.svg` mark (job `280cdaf8-0031-4aaa-ae66-000d164588f2`).
+The first Higgsfield logo, the `pullfolio-logo.webp` sticker (job
+`424b0321-fc05-48f9-8297-38c05d3d73bb`) and the `pullfolio-mark.svg` mark (job
+`280cdaf8-0031-4aaa-ae66-000d164588f2`), was removed from the site and the
+source on 2026-11-17 (still in the git history).
 
 Its favicon (job `ca25f695-b732-43b1-9852-9964eba9b548`) was replaced by the
 pixel icon and is kept as `design/archive/pullfolio-icon-higgsfield.svg`.
@@ -195,9 +194,9 @@ earlier were in `design/logo-options/`, removed on 2026-11-17 (still in the
 git history).
 
 `pokemon-hero.webp` (job `a107f38e-1cdc-4d7a-b921-d4955649227d`) and
-`pokeball.svg` belong to the earlier design and are no longer referenced by the
-page. They are still copied by the build so the live site
-keeps serving them.
+`pokeball.svg` belonged to the earlier design. Neither was used by the page,
+so both were removed from the site and the source on 2026-11-17 (still in the
+git history).
 
 ## Interface
 
@@ -261,9 +260,9 @@ a header tinted in the same colour. Its colours stay light in dark mode too.
 
 - **Header:** a language tab in the binder-tab colours, the variant, the
   National Dex number and the card's name.
-- **Price:** one price only, TCGplayer's (market, else mid or lowest listing),
-  on a yellow sticker with the lira beside it, its subtype and the listed
-  low-to-mid range. Cards without one say so. Below it is a row of logo tiles,
+- **Price:** one price only, TCGplayer's (market, else the cheapest TCGplayer
+  Direct listing), on a yellow sticker with the lira beside it and its
+  subtype. Cards without one say so. Below it is a row of logo tiles,
   one per site: TCGplayer (product page or search), eBay (sold listings),
   PriceCharting and Cardmarket (the exact card once found, a search until
   then, "Finding the card…" while it looks), and Collectr when a link exists.
@@ -271,20 +270,12 @@ a header tinted in the same colour. Its colours stay light in dark mode too.
   official rarity, the product a card was first found in, and the catalog's
   collector's note.
 
-The details come from `search/build_details.py`, which reads the same
-PokéCottage master-set files as the catalog and writes one small file per
-Pokémon to `search/dist/details/<key>.json` (about 8 MB for all 1,025). The site
-fetches a Pokémon's file when its binder opens. PokéCottage sends no CORS
-header, so the browser can't read it directly. Promo sets date many cards with
-the day the set began; the build keeps the day a promo first came out (`d`)
-where the catalog knows it, marks dates right only to the month (`m`), and
-marks a date that is only the set's start (`x`), which the page says as such.
-Re-runs send saved ETags; `--force` rebuilds everything:
-
-```
-.venv\Scripts\python.exe search\build_details.py            # all Pokémon
-.venv\Scripts\python.exe search\build_details.py --only 658-greninja
-```
+The details come from `search/build_catalog.py`, which writes them beside the
+card list: the illustrator and series from TCGdex's card data, one small file
+per Pokémon in `search/dist/details/<key>.json`. The
+site fetches a Pokémon's file when its binder opens. The "found in" product and
+the collector's notes came from PokéCottage and went with the switch to our own
+list (docs/OWN-CATALOG-SWITCH.md).
 
 The site logos in `search/assets/markets/` are each company's own icon,
 downloaded once from its own domain and kept at 64×64:
@@ -297,8 +288,8 @@ downloaded once from its own domain and kept at 64×64:
 | `cardmarket.png` | `https://static.cardmarket.com/img/favicon.ico` |
 | `collectr.png` | `https://getcollectr.com/assets/webclip.png` |
 
-They are used only to name the site each tile links to. The build
-(`build_index.py copy_app`) copies the logos and `details/`.
+They are used only to name the site each tile links to. `build_site.py`
+copies the logos.
 
 ### Card backs
 
@@ -322,8 +313,8 @@ Bulbagarden Archives scans:
 | `jp-old.webp` | `https://archives.bulbagarden.net/media/upload/1/11/JPCardback.jpg` |
 
 They are The Pokémon Company's card art, used, like the card scans, only to
-show the cards themselves. `build_index.py copy_app` and `local_server.py`
-include them.
+show the cards themselves. `build_site.py` and `local_server.py` include
+them.
 
 ## Scheduled publisher follow-up
 

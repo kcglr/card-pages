@@ -484,6 +484,12 @@ and 100–350 ms between requests.
 
 ## 8. Decisions for you
 
+**Switched on this PC later on 2026-11-17, not live yet.** You asked to switch
+now and remove everything from PokéCottage, because a paid service may come
+later. That replaces "keep using PokéCottage" below and answers question 1:
+Chinese goes, since TCGdex's Chinese isn't usable (docs/OWN-CATALOG-SWITCH.md).
+The credit (question 4) is in: "Card data: TCGdex and TCGCSV".
+
 **Decided on 2026-11-17:**
 
 - **Build our own list.** A list we own and build can't be taken away if

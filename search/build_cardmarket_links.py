@@ -130,8 +130,11 @@ def main():
     indexed = index_catalog(source["cards"])
     args.out.mkdir(parents=True, exist_ok=True)
     license_path = args.archive.with_suffix(".LICENSE.txt")
-    if license_path.exists():
-        (args.out.parent / "THIRD_PARTY_NOTICES.txt").write_text(
+    notices = args.out.parent / "THIRD_PARTY_NOTICES.txt"
+    # The card list's build (search/build_catalog.py) writes a fuller notice
+    # with the same TCGdex licence; keep it.
+    if license_path.exists() and not notices.exists():
+        notices.write_text(
             "Cardmarket product mappings: https://github.com/tcgdex/cards-database\n\n" + license_path.read_text(encoding="utf-8"), encoding="utf-8")
     counts = defaultdict(int)
     total = 0

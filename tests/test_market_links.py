@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import market_links as links
-from search import build_index
 
 
 def card(**overrides):
@@ -228,10 +227,6 @@ class ParsingAndResolutionTests(unittest.TestCase):
     def test_network_failure_has_explicit_status(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(links, "CACHE", Path(folder)), patch.object(links, "known_consoles", return_value={}), patch.object(links, "_fetch_products", side_effect=urllib.error.URLError("offline")):
             self.assertEqual(links.resolve_pricecharting(card())["status"], "unavailable")
-
-    def test_explicit_link_survives_catalog_conversion(self):
-        raw = {"id": "test", "name": "Mew ex", "set": {"name": "151"}, "cardNumber": "151/165", "region": "International", "variant": "Holo", "pricechartingUrl": product()["url"]}
-        self.assertEqual(build_index.slim_card(raw, "516566")["pricechartingUrl"], product()["url"])
 
 
 if __name__ == "__main__":

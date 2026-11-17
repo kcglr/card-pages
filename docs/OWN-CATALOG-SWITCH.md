@@ -1,0 +1,312 @@
+# Switching to our own card list: the differences (2026-11-17)
+
+The site was switched to our own card list on this PC, and every PokéCottage
+dependency was taken out of the source. **Nothing is live yet.** Nothing was
+pushed or published, and `cache/pages-repo` wasn't touched. The numbers below
+compare the switched build with the live site's catalog of 2026-11-16.
+
+- **Card list:** TCGdex (the GitHub zip, plus its live API for sets newer
+  than the zip) and TCGplayer through TCGCSV. Built by
+  `search/build_catalog.py`.
+- **Pictures:** English from TCGdex first, then TCGplayer. Japanese from
+  TCGplayer first, then TCGdex. If both fail, the card back shows.
+- **Prices:** our own daily files, `prices/<key>.json`, one TCGCSV archive a
+  day (`search/build_prices.py`). The rule is unchanged: the market price,
+  else the cheapest TCGplayer Direct listing. The weekly history files stand
+  in when a day's file doesn't load.
+- **Ids:** the crosswalk `search/catalog-ids.json` is seeded, so every
+  printing that is kept keeps its id, and the cards saved in binders keep
+  matching.
+- **Chinese goes away.** See [Chinese](#chinese).
+
+## Printings per language
+
+| | Live today | After the switch | Kept (same id) | Lost | New |
+|---|---:|---:|---:|---:|---:|
+| English | 35,747 | 35,884 | 33,504 (93.7%) | 2,243 | 2,380 |
+| Japanese | 29,310 | 28,902 | 25,476 (86.9%) | 3,834 | 3,426 |
+| Chinese | 16,602 | 0 | 0 | 16,602 | 0 |
+| **All** | **81,659** | **64,786** | **58,980** | **22,679** | **5,806** |
+
+All 1,025 Pokémon are still there. English grows a little and Japanese
+shrinks a little, while Chinese is gone.
+
+### What goes and what comes, by kind
+
+| Kind | English lost | English new | Japanese lost | Japanese new |
+|---|---:|---:|---:|---:|
+| Normal or holo | 46 | 1,256 | 1,532 | 2,339 |
+| Reverse holo | 14 | 518 | 65 | 306 |
+| 1st Edition and print runs | 8 | 5 | 619 | 610 |
+| Reverse holo patterns | 0 | 2 | 145 | 30 |
+| Deck and product exclusives | 226 | 216 | 485 | 116 |
+| Stamps and event promos | 293 | 234 | 163 | 0 |
+| Special foils | 114 | 35 | 58 | 0 |
+| Jumbo | 96 | 57 | 60 | 25 |
+| Error cards | 60 | 23 | 0 | 0 |
+| Other labels | 1,386 | 34 | 707 | 0 |
+
+- **"Other labels" are mostly print codes.** PokéCottage lists EX-era and
+  ADV-era cards once per print code (labels like "T0W-85Y-09D"). Neither
+  TCGdex nor TCGplayer does. That's about 1,900 of the lost printings.
+- **Japanese "Normal or holo" losses** are mostly the Unlimited prints of
+  2007–2016 sets. TCGplayer sells only "1st Edition" for those products, and
+  TCGdex has no Japanese cards for those sets.
+- **The new printings** are mostly reverse holos and promos that TCGdex or
+  TCGplayer lists and PokéCottage didn't, plus ME06 Delta Reign (204
+  printings, all with TCGdex's names, numbers and pictures).
+
+## The Pokémon that change most
+
+Losses come from the EX-era print codes; gains from new promos and reverse
+holos. English and Japanese only:
+
+| Pokémon | Live | After | Change |
+|---|---:|---:|---:|
+| Voltorb | 185 | 164 | −21 |
+| Magnemite | 196 | 177 | −19 |
+| Makuhita | 87 | 70 | −17 |
+| Nidoran♂ | 69 | 52 | −17 |
+| Arceus | 104 | 87 | −17 |
+| Ponyta | 132 | 115 | −17 |
+| Pikachu | 844 | 872 | +28 |
+| Raichu | 266 | 289 | +23 |
+| Deoxys | 149 | 168 | +19 |
+| Latias | 115 | 132 | +17 |
+
+- 54 Pokémon lose more than 20% of their English and Japanese printings.
+  That's the builder's per-Pokémon guard, so the first weekly run needs the
+  one-time `allow_shrink` input.
+- With Chinese counted, the biggest drops are Pikachu (991 → 872), Rotom
+  (270 → 178), Eevee (442 → 351) and Sylveon (161 → 106).
+
+## Sets missing
+
+- **32 of today's sets lose every printing:** 5 English and 27 Japanese,
+  512 printings in all. Most are Japanese promo lists and half decks:
+  - Diamond & Pearl Promos (127);
+  - XY Unnumbered Promos (35);
+  - Beginning Set + and Beginning Set: Pikachu Version (27 each);
+  - the DP-era half decks (16 to 20 each).
+
+  The English ones include the Trading Card Game Classic Charizard & Ho-Oh
+  ex Deck (17) and the Tropical Mega Battle Half Deck (12).
+- **The sets that lose the most** are the EX-era English sets, because of
+  their print codes:
+
+  | Set | Lost |
+  |---|---:|
+  | EX Dragon | 159 |
+  | EX FireRed & LeafGreen | 150 |
+  | EX Sandstorm | 150 |
+  | EX Hidden Legends | 144 |
+
+  On the Japanese side they are Clash at the Summit (138), Golden Sky,
+  Silvery Ocean (129) and EX Battle Boost (128).
+- **11 Japanese TCGdex sets have no TCGplayer group:** PCG2, PCG5, PCG9,
+  SM1p, SM2p, SVLN, SVLS, VS1, E1, neo2 and neo3. Their cards are in the
+  list from TCGdex alone, with no price.
+- **334 TCGplayer groups have no TCGdex set,** with 14,337 card products,
+  mostly Japanese. Their cards are in the list from TCGplayer alone.
+- **TCGdex's live API had no newer English set** on 2026-11-17. The 8 sets it
+  has beyond the zip are older extras such as "Jumbo cards", listed in the
+  build report but not added.
+
+## Chinese
+
+Today's 16,602 Chinese printings (147 sets, 2022–2026, mainland China) came
+only from PokéCottage. They go, with no replacement:
+
+- **TCGdex's Simplified Chinese** (`zh-cn`) lists 57 sets with card counts,
+  but the sets list no cards (checked on `api.tcgdex.net`, for example
+  `csm1a` 风暴涌现: 211 counted, 0 listed).
+- **TCGdex's Traditional Chinese** (`zh-tw`, 98 sets) is a different product
+  line, from Taiwan and Hong Kong. It mostly lacks pictures: 寶可夢卡牌151 has
+  20 pictures for 207 cards.
+- **No prices either way.** TCGplayer doesn't sell Chinese cards, so no
+  Chinese card had a price today either.
+- **Saved Chinese copies stay.** In a binder they are kept and marked "not in
+  the catalog", with the card back, because their PokéCottage pictures are no
+  longer shown. None is removed.
+- Traditional Chinese could come back later from TCGdex as its own language,
+  once it has pictures.
+
+## Pictures
+
+| | TCGdex | TCGplayer | Today (all PokéCottage) |
+|---|---:|---:|---:|
+| English | 31,593 | 4,291 | 35,744 |
+| Japanese | 1,339 | 27,563 | 29,308 |
+
+- **English:** 3,151 of the TCGplayer pictures are on printings that are a
+  TCGplayer product of their own (stamps, Poké Ball patterns, jumbos), whose
+  picture shows them. The other 1,140 are cards TCGdex doesn't have.
+- **A sample of 88 TCGdex addresses** found 3 of 64 English ones missing.
+  All 3 have a TCGplayer product, so the page falls back to it.
+- **Japanese:** most of the 1,339 TCGdex pictures don't exist (21 of 24 in
+  the sample). They are the old sets TCGplayer doesn't sell, so about 1,200
+  Japanese printings would show the card back.
+- **Reverse holos, 1st Editions and print runs** that share their card's
+  picture show the plain card, with their label and the foil effect. That's
+  the accepted cost of the pullfolio.app approach.
+
+## Prices
+
+| | Printings | With a TCGplayer product | Priced on 2026-11-16 |
+|---|---:|---:|---:|
+| English | 35,884 | 34,567 | 34,326 (99.3%) |
+| Japanese | 28,902 | 27,563 | 21,661 (78.6%) |
+
+- **Products today:** 34,457 English and 27,700 Japanese printings have a
+  TCGplayer product, so a few more are linked after the switch.
+- **Japanese has fewer prices** because many Japanese products on TCGplayer
+  have no market price and no Direct listing that day.
+- **One request a day.** The daily files come from one TCGCSV archive, about
+  52,600 products. They are 4.5 MB for 1,025 files, one product per line.
+  - The daily Action commits the changed lines to the site repo, which grows
+    it by very roughly 100–150 MB a year.
+  - If that's too much, the price files can go to a branch or repo that is
+    pushed fresh each day. That's a choice for later.
+- **Before charging money:** `docs/SOURCES-COMMERCIAL.md` says TCGCSV's
+  prices have no licence for commercial use.
+
+## Market links
+
+- **Cardmarket:** 27,761 printings get their exact Cardmarket card, against
+  25,301 live. They come from TCGdex's Cardmarket ids, the same source as
+  today.
+- **PriceCharting:** the weekly job matches every printing to its
+  PriceCharting set again, new printings included (not run here). The preview
+  used the live links, so there new printings showed a search link.
+- **TCGplayer and eBay:** built from the product id and the card's name, as
+  today.
+
+## Checked in the browser
+
+The local preview ran the switched site (port 8766, because 8765 was in use):
+
+- **Vaporeon's binder:** English and Japanese tabs only. "113 priced ·
+  TCGplayer prices from Nov 16". The only price request was
+  `prices/134-vaporeon.json`.
+- **No request to PokéCottage** or its price worker, and no console errors.
+- **A pulled-out card:** TCGdex's large picture, the price history, the
+  market links and TCGdex's details (illustrator, series).
+- **Missing pictures:** a Japanese TCGdex picture that doesn't exist, and a
+  TCGplayer product with no picture at any size, both showed the card back.
+- **My binder:** a saved card was priced from the day's file ("TCGplayer
+  prices from Nov 16", total $203.29).
+- **Tests:** 108 pass.
+
+## Saved binder cards
+
+Every printing of today's catalog was saved as a binder copy and run through
+the site's own `reconcile()` (`search/check_catalog_binder.py`):
+
+| | Find their card by id | Move to another card | Not in the catalog (kept) |
+|---|---:|---:|---:|
+| English | 33,504 | 4 | 2,239 |
+| Japanese | 25,476 | 48 | 3,786 |
+| Chinese | 0 | 0 | 16,602 |
+
+- **Every kept printing still matches by id.** Unmatched copies are never
+  removed; they show as "not in the catalog", and "Find its printing" can
+  repoint them.
+- **The 52 moves need a look.** For example, a Japanese Starter Deck 1st
+  Edition copy (`19-jpn_sdk-7-firstEdition`) moves onto the Unlimited card,
+  and a lost reverse holo of an EX-era Eevee (`133-ex11-68-reverseHolo-…`)
+  moves onto its expansion-stamp printing.
+- **Real binders can't be counted.** They are kept in people's browsers and
+  their own GitHub repos. This is the worst case: someone who saved every
+  printing.
+
+## Examples
+
+**Lost:**
+
+- Bulbasaur · EX FireRed & LeafGreen 54/112 · print code "T0W-85Y-09D"
+- Pikachu · Base Set 58/102 · Shadowless 1st Edition (Yellow Cheeks)
+- Bulbasaur · Base Set 44/102 · Sunbeam Misprint
+- Koraidon ex · Scarlet & Violet 125/198 · Jumbo (Redacted)
+- Bulbasaur · Sun & Moon Promos SM198 · Movie Stamp
+- Bulbasaur · Master Kit: Bulbasaur Quarter Deck 001/015 (Japanese)
+- Bulbasaur · MEGA Promos 101 · 30th Anniversary (Japanese)
+
+**New:**
+
+- My First Battle 31/48 · Squirtle Stamp
+- Aquapolis 050a/147 · Reverse Holo
+- First Partner Pack 063/102 · Standard
+- Terastal Fest ex 053/187 · Reverse Holo (Japanese)
+- GX Ultra Shiny 034/150 · Standard (Japanese)
+- ME06 Delta Reign: 204 printings, with TCGdex's pictures
+
+`cache/own-catalog/switch/lost-printings.csv` lists every lost printing.
+`compare-report.json` beside it has the counts by Pokémon and kind.
+
+## What changed in the source
+
+- **Removed:**
+  - `search/build_index.py`: the PokéCottage mirror;
+  - `search/build_details.py` and its tests: PokéCottage's notes. Details
+    now come from TCGdex: the illustrator and the series;
+  - the root `prices.py`: PokéCottage's price worker, for the old CardGrid
+    pages.
+- **The page:**
+  - `app.js` reads `prices/<key>.json` instead of
+    `pokecottage-prices.hello-cfb.workers.dev`;
+  - the footer credits TCGdex and TCGCSV;
+  - prices are dated by day, not called "live".
+- **Pictures:**
+  - `image-fallback.js` swaps a failed TCGdex picture for TCGplayer's, and
+    hides a failed TCGplayer one over the card back;
+  - `collection-core.js` keeps saved pictures only from TCGdex and TCGplayer.
+- **New:**
+  - `search/build_prices.py` and `.github/workflows/prices.yml`: daily
+    prices. The workflows keep the day's archive in GitHub's Actions cache,
+    so a re-run doesn't download it again;
+  - `search/price_sources.py`: the one place that knows the price source.
+    A licensed feed (JustTCG, PokemonPriceTracker, Scrydex) can replace
+    TCGCSV by adding one function there; the price files and the site stay
+    the same. The browser never calls TCGCSV;
+  - TCGplayer's notice in the site footer, in English and Turkish: "This
+    product uses TCGplayer data but is not endorsed or certified by
+    TCGplayer.";
+  - `search/build_site.py`: copies the app files, the part of
+    `build_index.py` worth keeping.
+- **`.github/workflows/catalog.yml`:**
+  - builds from `build_catalog.py --strict`, with a one-time `allow_shrink`
+    input;
+  - keeps the id crosswalk in the site under `ids/`;
+  - builds the day's prices and copies `THIRD_PARTY_NOTICES.txt`.
+- **No more Chinese:** the builder's `--carry-chinese` option is gone.
+- **Unused pictures removed:** `pokeball.svg`, `pokemon-hero.webp`,
+  `pullfolio-logo.webp` and `pullfolio-mark.svg`, as on the live site.
+
+## Before it goes live (needs your OK)
+
+1. Commit these changes, then push the source repo. Pushing matters: the
+   weekly Action runs from it every Monday.
+2. Run "Daily prices" by hand once, so `prices/` exists in the site.
+3. Run "Weekly catalog refresh" by hand, first as a dry run and then with
+   `allow_shrink`.
+4. Release the app through `cache/pages-repo`, with these files:
+   - `app.js`, `i18n.js`, `index.html`;
+   - `image-fallback.js`, `price-fallback.js`, `collection-core.js`;
+   - updated `release.json` and `README.md`. The site's `release.json` still
+     describes PokéCottage's details.
+5. The site repo's git history still holds the old PokéCottage data.
+   Removing that means rewriting its history, which is a separate decision.
+
+## How to reproduce
+
+```
+.venv/Scripts/python.exe -I -X utf8 search/build_catalog.py --out cache/own-catalog/switch --save-ids
+.venv/Scripts/python.exe -X utf8 search/check_catalog_binder.py --new cache/own-catalog/switch
+.venv/Scripts/python.exe -I -X utf8 search/build_prices.py --data search/dist/data --out search/dist/prices
+.venv/Scripts/python.exe -I -X utf8 search/build_history.py --data search/dist/data --out search/dist/history
+```
+
+The local preview (`local_server.py`, port 8765 by default) serves `search/dist/`:
+`data/` and `details/` copied from the switch build, plus `prices/`,
+`history/` and `links/`. The links are the live ones, with Cardmarket's
+rebuilt.
