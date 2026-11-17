@@ -6,6 +6,8 @@ The site needs a new name because a paid binder app has been using "Pullfolio" (
 
 > This is a first screening, not legal advice. Before you spend money on a trademark filing, ask a trademark attorney (in Turkey, a *marka vekili*) to run a full search.
 
+**Newest: Round 3** (further down) looked for names as clever as Pullfolio. Its pick is **Foilworth**.
+
 ---
 
 ## Short version
@@ -153,6 +155,115 @@ Ruled out in this round:
 - **Bindry:** one letter from Bindr, and Bindito is a card-scanner app.
 - **Holofy:** a video-sales software company.
 - **Nearly every short English blend:** taken (bindo, bindit, ninefold, pullbook, holobook, foilbook, pixdex, kardo and so on).
+
+---
+
+## Round 3: names as clever as Pullfolio (17 Nov)
+
+The first two rounds didn't convince. This round looked for what made Pullfolio good: one easy word, made of two hobby words, that is obvious once you hear it.
+
+### Rules for this round
+
+- No Poké, Pokémon, "-dex", "Pocket", "Trainer", "Shiny" or character names.
+- No "-folio" and no "Holo-" (the rule in SITE-PLAN §3). So Holofolio, Foilio and Flipfolio were left out, even though they are good puns.
+- No "Pull-" names. They are too close to pullfolio.app.
+- Nothing that echoes TCGplayer, Collectr, PriceCharting, Cardmarket, Ultra PRO, Dragon Shield or Vault X.
+
+### How the names were found and checked
+
+- **266 new names** were made up and checked. They came from binder and page words, foil and shine, grails and pulls, collecting places, puns on everyday words (wanderlust, kindergarten, Cinderella, barista, aquarium) and Turkish roots. Only 60 had a free .com.
+- **.com**: Verisign's registry (RDAP). "Free" means nobody had registered it on 17 Nov.
+- **.app**: Google's registry refused our lookups (error 403), so Google's public DNS was used. "Free\*" means no nameservers. Only a registrar can confirm it.
+- **.cards** (registry RDAP), **.gg** and **.io** (DNS): free for every name below that passed.
+- **GitHub**: whether `github.com/<name>` is free.
+- **Clashes**: web search, and the App Store (US and Türkiye) and Google Play (US) by name.
+- **Trademarks**:
+  - USPTO for all 25 names, exact and similar spellings (its public search API).
+  - For the top names also TMview ("contains"; the EU, Türkiye, the UK, the US and about 70 other offices), the WIPO Global Brand Database ("fuzzy", first 30 results) and TÜRKPATENT (*içinde geçen*).
+  - Each TMview and TÜRKPATENT search ran next to a control name that does have a mark (kartolog). That proves the empty results were real searches.
+  - **EUIPO eSearch** loaded, but it returned 0 trade marks even for "nike". Its answers can't be trusted that day. EU marks were checked through TMview instead.
+
+### Short version
+
+| Rank | Name | Say it | Idea | .com | .app | GitHub | Biggest worry |
+|---|---|---|---|---|---|---|---|
+| 1 | **Foilworth** | FOYL-wurth | foil cards + what they're worth | Free | Free\* | Free | "Foil" is a busy word in card apps (FoilFold, Foil Haven, Foilproof) |
+| 2 | **Binderlust** | BIN-der-lust | wanderlust for binders | Free | Free\* | Free | Many card apps already start with "Binder…" |
+| 3 | **Binderella** | bin-der-EL-la | Cinderella, with a binder | Registered, parked | Free\* | Free | You'd have to buy the .com, or launch on .app |
+| 4 | **Binderista** | bin-der-EES-tah | a barista for binder pages | Free | Free\* | Free | BINDERIST is a software mark in Korea |
+| 5 | **Foilarium** | foy-LAIR-ee-um | an aquarium of foils | Free | Free\* | Free | Four syllables |
+| 6 | **Kartworth** | KART-wurth | "card worth" in Turkish and English | Free | Free\* | Free | English speakers may think of go-karts |
+| 7 | **Glintmint** | GLINT-mint | the glint of a foil + mint condition | Free | Free\* | Free | "Glint" is a less common word |
+| 8 | **Bindergarten** | BIN-der-gar-ten | kindergarten for binders | Free | Free\* | Free | *Miss Bindergarten* children's books; 12 letters |
+
+None of these is Pokémon-flavoured. Foil, binder, mint and grail are words every card game uses.
+
+**Recommendation: Foilworth.** See the reasons below the table.
+
+### The 25 names checked closely
+
+| Name | What it means / why it works | .com | .app | GitHub | Closest conflict found | Verdict |
+|---|---|---|---|---|---|---|
+| **Foilworth** | Foil cards + "what's it worth?" It sounds like an English town, so it feels like a real brand. | Free | Free\* | Free | FoilFold, a Magic collection app that says "see what your collection is worth", shares "Foil". WIPO look-alikes: WOOLWORTH, CHILWORTH (UK roof tiles). | **Pass. The pick** |
+| **Binderlust** | Wanderlust → binderlust: the itch to fill every pocket. | Free | Free\* | Free | Many "Binder…" apps (BinderDex, BinderIQ, Binder AI, Binderly). WIPO: WANDERLUST and WONDERLUST marks in other trades. | **Pass** |
+| **Binderella** | Cinderella → Binderella: every card gets its ball. | Registered 2023 at GoDaddy, no site | Free\* | Free | No BINDERELLA mark anywhere checked. Many CINDERELLA marks. | **Pass, minus the .com** |
+| **Binderista** | Barista → binderista: someone who builds pages with care. | Free | Free\* | Free | BINDERIST, a Korean mark for software (class 9), filed 2019. | **Pass** |
+| **Foilarium** | Aquarium, terrarium → foilarium: a place to look at foils. | Free | Free\* | Free | FOLARIUM (Indonesia, 2023). | **Pass** |
+| **Kartworth** | *kart* (card in Turkish and German) + worth: "card worth" in both languages. | Free | Free\* | Free | Cartworth, a hamlet in Yorkshire. Old KARTWORLD marks. | **Pass** |
+| **Glintmint** | The glint of a foil + "mint" (perfect condition, and money). It rhymes. | Free | Free\* | Free | PRINTMINT (US, Australia, Canada), CLINOMINT (a medicine). | **Pass** |
+| **Bindergarten** | Kindergarten → bindergarten: trading cards in the schoolyard. | Free | Free\* | Free | MISS BINDERGARTEN, a US mark for children's books (Ashley Wolff, class 16). | **Pass, with care** |
+| **Parlakart** | Turkish *parlak kart*, "shiny card". Easy to say in English, but it means nothing there. | Free | Free\* | Free | PARAKART (Brazil). | **Pass, for a Turkish feel** |
+| Grailfold | A binder (fold) for your grail cards. | Free | Free\* | Free | **Grailery**, a live collector app ("Curate your grails"; its domain dates from June 2026). Grailed (fashion resale). | Risky |
+| Foilage | Foliage → foilage: leaves (pages) full of foil. | For sale since 1999 (Afternic) | Free\* | Taken | None. But people will type "foliage". | Risky |
+| Foilspread | A binder spread of foils. "Spread" is also a market word. | Free | Free\* | Free | None found. | Pass, but plain |
+| Cubbyfold | A school cubby + a fold. | Free | Free\* | Free | None found. | Pass, weak meaning |
+| Foilshire | Sounds like an English county: the home of foils. | Free | Free\* | Free | None found. | Pass, weak meaning |
+| Foildorado | The El Dorado of foil. | Free | Free\* | Free | OILDORADO (US). | Pass, but jokey |
+| Foilklore | Folklore → foilklore. | Free | Free\* | Free | None found. | Hard to spell after hearing it |
+| Foilsafe | Fail-safe → foilsafe. | Registered 2025, parked | Free\* | Free | **FOILSAFE** is registered in Italy for class 9 (software and electronics). FOILSAVE (US). | Out |
+| Kartalog | *kart* + *katalog*: "card catalogue" in both languages. | Registered | Taken | Free | **Kartolog**, a Turkish Pokémon and One Piece card shop. It filed a TÜRKPATENT mark (2025/056668). | Out |
+| Cardalog | Card + catalogue. | Registered | Taken | Free | Kartolog (above). | Out |
+| Foilfold | Foil + fold. | Live site | Free\* | Free | **FoilFold**, a live Magic collection app for iPhone and Mac. | Out |
+| Foilhaven | A haven for foils. | Live site | Free\* | Free | **Foil Haven**, stock software for card shops. | Out |
+| Foilproof | Foolproof → foilproof. | Live site | Free\* | Free | **Foilproof**, an app that checks graded cards (waitlist). | Out |
+| Grailery | Grail + gallery. | Live site | Free\* | Free | **Grailery**, an app to scan and price Pokémon, Magic and other collectibles. | Out |
+| Binderful | Wonderful → binderful. | For sale (Afternic) | Free\* | Free | **Binderful**, an iOS photo-widget app (October 2026). | Out |
+| Cardiograph | The heartbeat of a card's price. | Registered ("coming soon") | Free\* | Free | Several heart-rate apps are called Cardiograph. | Out |
+
+Checks behind the "Pass" rows: no app in the App Store or Google Play, no product found on the web, and no identical mark in USPTO, TMview or TÜRKPATENT. The top 10 were also searched in WIPO.
+
+**Also free, but weaker:** Foilharmonic and Bindersnatch (too long), Binderwocky (too silly), Foilista (THE FOILIST is a US clothing-mark application), Foilopedia, Binderhaven, Kartvitrin (Turkish "card showcase"), Cardophile ("-phile" can read badly) and Kartdefter.
+
+**Left out on purpose:**
+- **Holograil** ("holy grail" → "holo grail") is the best pun found in this round. It breaks the "no Holo-" rule, though, and holograil.com is taken. HoloDex is already a card app on Google Play.
+- Holomoly and Holotype: the same Holo- rule.
+- Rarebit: *bit* means "louse" in Turkish, and the .com is taken.
+- Packlust: it sounds like pack-opening fever, which is close to gambling.
+
+### Recommendation: Foilworth
+
+- **It works like Pullfolio.** Two hobby words make one easy word, and the second word means value, just as "portfolio" did.
+- **It sounds like a real name.** It reads like an English town or family (Wordsworth, Foxworth). That suits a paid service.
+- **It fits any card game.** Magic, Lorcana, One Piece and Pokémon all have foils.
+- **Every check came back clean.** The .com, .app, .cards, .gg, .io and GitHub names are all free. No app or product uses it. No identical mark turned up in USPTO, TMview, WIPO or TÜRKPATENT. The nearest look-alikes (Woolworth, Chilworth) are in other trades.
+- **Backup spellings are free too:** foilworthy.com and foilsworth.com.
+- **Weak points:** "foil" is not a Turkish word (Turkish says *folyo*), and Turkish has no "w". "Foil" is common in card apps, so only the whole name can be protected. The name doesn't say "binder", but the site's look does that.
+
+**Runners-up:**
+1. **Binderlust**: the most fun, and clearly about binders. It sits among many "Binder…" apps, and "lust" may feel odd for a hobby with children in it.
+2. **Binderella**: the most charming pun. You would have to buy binderella.com from its owner, or launch on binderella.app.
+3. **Kartworth**: if you want a Turkish touch. It reads "card worth" in Turkish and English.
+
+### What still needs a human check
+
+- **A trademark attorney's full search** before you spend money, in the classes you would file (usually 9, 41 and 42, maybe 35). This round only looked for the same or similar spelling, not similar meaning or logos.
+- **EUIPO eSearch** was broken on the day. Re-run the EU search when it works.
+- **WIPO**: only the first 30 similar-spelling results were read, for the top 10 names.
+- **App stores**: only the US and Turkish App Store and the US Google Play were searched.
+- **Social handles** (Instagram, X, TikTok, YouTube, Discord) were not checked.
+- **.app**: confirm at a registrar, because the registry's own lookup refused our requests.
+- **Say the top three aloud** to a few English and Turkish speakers. Check that they can spell each one after hearing it once.
+- **Move fast once you decide.** New card apps launch every few weeks (FoilFold, Grailery and BinderDex are all from 2026), and short names go quickly.
 
 ## Rejected names
 
