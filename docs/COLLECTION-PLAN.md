@@ -1323,11 +1323,13 @@ them up to date from then on.
   catalog's product ids (40,334 of 42,105) have a history; the rest have
   only ever been listed, never sold. The weekly cache is about 37 MB. The same browser check on the real
   files passed, with no console errors.
-- **Found on the way, handed to its own session:** the price rule picks
+- **Found on the way, fixed in r13.3** (site 2e1f4ae, source 034ae22,
+  from its own session): the price rule picked
   "1st Edition Holofoil" for Base Set Charizard "2nd Print (Shadowless)"
   (product 106999), because the variant name doesn't say Holo and the
   product has only 1st Edition and Unlimited rows. Today's price is a lone
   $100,000 listing instead of the $2,172 Unlimited market price. Since
   r13.1 the history has no series for that listing, so the chart follows
-  the Unlimited market price; today's price stays wrong until the
-  price-pick.js fix.
+  the Unlimited market price. Since r13.3 a card that doesn't ask for 1st
+  Edition or reverse holo takes any other priced row first, so it shows
+  $2,172.24 (checked live); of 5,575 sampled cards, only this one changed.
