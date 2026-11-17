@@ -14,8 +14,10 @@ product id its data file uses:
 A series is keyed by product id and TCGplayer subtype, so the site can pick
 the same row it prices the card with today. Its first number is the week it
 starts on (an index into the Mondays), and the rest are the market price in
-cents (the mid price when there's no market price), null for a week without
-either. One series per line, so a week's update is a small git diff.
+cents, null for a week without one. Only TCGplayer's market price (from
+sales) is kept: the mid price can be a single listing ($989.99 for a new
+card, $100,000 for a Base Set Charizard). One series per line, so a week's
+update is a small git diff.
 
 Each Monday's prices are kept in cache/tcgcsv-history/<date>.json.gz, so a
 re-run downloads only the new weeks. If a Monday's archive is missing, the
@@ -53,6 +55,7 @@ CATEGORIES = ("3", "85")  # Pokémon, Pokémon Japan
 USER_AGENT = "Pullfolio-history/1.0 (+https://kcglr.github.io/card-pages)"
 STAND_IN_DAYS = 3
 VERSION = 1
+CACHE_VERSION = 2  # 1 kept the mid price when there was no market price
 
 
 def log(msg: str) -> None:
@@ -70,15 +73,12 @@ def mondays(until: date, first: date = FIRST) -> list[date]:
 
 
 def cents(row: dict) -> int | None:
-    """The market price in cents, else the mid price, else None."""
-    for field in ("marketPrice", "midPrice"):
-        try:
-            value = float(row.get(field) or 0)
-        except (TypeError, ValueError):
-            value = 0
-        if value > 0:
-            return max(1, round(value * 100))
-    return None
+    """The market price in cents, else None."""
+    try:
+        value = float(row.get("marketPrice") or 0)
+    except (TypeError, ValueError):
+        value = 0
+    return max(1, round(value * 100)) if value > 0 else None
 
 
 def read_prices(root: Path) -> dict[str, int]:
@@ -165,14 +165,16 @@ def load_day(cache: Path, d: date) -> dict | None:
     if not path.is_file():
         return None
     with gzip.open(path, "rt", encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    # A day saved by an older version is read again from its archive.
+    return data if data.get("v") == CACHE_VERSION else None
 
 
 def save_day(cache: Path, d: date, used: date | None, prices: dict[str, int]) -> None:
     cache.mkdir(parents=True, exist_ok=True)
     tmp = day_file(cache, d).with_suffix(".tmp")
     with gzip.open(tmp, "wt", encoding="utf-8") as f:
-        json.dump({"day": d.isoformat(), "used": used.isoformat() if used else None, "prices": prices}, f, separators=(",", ":"))
+        json.dump({"v": CACHE_VERSION, "day": d.isoformat(), "used": used.isoformat() if used else None, "prices": prices}, f, separators=(",", ":"))
     tmp.replace(day_file(cache, d))
 
 

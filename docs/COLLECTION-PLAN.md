@@ -1263,6 +1263,13 @@ them up to date from then on.
   and writes `history/<key>.json` per Pokémon:
   `{"v":1,"start":"2024-02-12","step":7,"n":145,"s":{"<pid>|<subtype>":[first week, cents|null, ...]}}`,
   one series per line, so each week's update is a small diff.
+- Only TCGplayer's **market price** (from sales) is kept. r13 also took
+  the mid price when a week had no market price, and a single listing then
+  showed as the price: $989.99 for a new Gengar in its first week, $100,000
+  for a Base Set Charizard. Found in the live check and fixed the same day
+  (r13.1); the weekly cache is versioned, so those days were read again.
+  The card file adds today's price to its chart only when it's a market
+  price too.
 - Each Monday's prices are cached in `cache/tcgcsv-history/` (gzipped), so a
   re-run downloads only the new week. The first run downloads about 146
   archives (about 450 MB).
@@ -1314,9 +1321,11 @@ them up to date from then on.
   gzipped). 99% of the catalog's product ids (41,698 of 42,105) have a
   history. The weekly cache is 37 MB. The same browser check on the real
   files passed, with no console errors.
-- **Found on the way, not fixed:** the price rule picks "1st Edition
-  Holofoil" for Base Set Charizard "2nd Print (Shadowless)" (product
-  106999), because the variant name doesn't say Holo and the product has
-  only 1st Edition and Unlimited rows. Today's price is a lone $100,000
-  listing instead of the $2,172 Unlimited market price, and the history
-  follows today's subtype. It's a price-pick.js fix of its own.
+- **Found on the way, handed to its own session:** the price rule picks
+  "1st Edition Holofoil" for Base Set Charizard "2nd Print (Shadowless)"
+  (product 106999), because the variant name doesn't say Holo and the
+  product has only 1st Edition and Unlimited rows. Today's price is a lone
+  $100,000 listing instead of the $2,172 Unlimited market price. Since
+  r13.1 the history has no series for that listing, so the chart follows
+  the Unlimited market price; today's price stays wrong until the
+  price-pick.js fix.
