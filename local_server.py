@@ -78,7 +78,7 @@ def history_bytes(name: str) -> bytes:
 
 
 def static_path(url_path: str) -> Path | None:
-    app_files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/market-links.js": "market-links.js", "/cardmarket-resolver.js": "cardmarket-resolver.js", "/styles.css": "styles.css", "/card-tilt.js": "card-tilt.js", "/binder.js": "binder.js", "/i18n.js": "i18n.js", "/price-pick.js": "price-pick.js", "/collection-core.js": "collection-core.js", "/collection-store.js": "collection-store.js", "/collection-sync.js": "collection-sync.js", "/price-history.js": "price-history.js", "/collection.js": "collection.js", "/card-tilt.css": "card-tilt.css"}
+    app_files = {"/": "index.html", "/index.html": "index.html", "/app.js": "app.js", "/market-links.js": "market-links.js", "/cardmarket-resolver.js": "cardmarket-resolver.js", "/styles.css": "styles.css", "/card-tilt.js": "card-tilt.js", "/binder.js": "binder.js", "/i18n.js": "i18n.js", "/price-pick.js": "price-pick.js", "/collection-core.js": "collection-core.js", "/collection-store.js": "collection-store.js", "/collection-sync.js": "collection-sync.js", "/price-history.js": "price-history.js", "/price-fallback.js": "price-fallback.js", "/image-fallback.js": "image-fallback.js", "/collection.js": "collection.js", "/card-tilt.css": "card-tilt.css"}
     if url_path in app_files:
         return SEARCH / app_files[url_path]
     if url_path == "/theme.css":

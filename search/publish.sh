@@ -28,7 +28,7 @@ if [ "$CATALOG" -lt $((LIVE * 9 / 10)) ]; then
   exit 1
 fi
 # Copy the app and data, leaving existing dated grid HTML files alone.
-cp "$DIST/index.html" "$DIST/app.js" "$DIST/market-links.js" "$DIST/cardmarket-resolver.js" "$DIST/styles.css" "$DIST/card-tilt.js" "$DIST/card-tilt.css" "$DIST/binder.js" "$DIST/i18n.js" "$DIST/price-pick.js" "$DIST/collection-core.js" "$DIST/collection-store.js" "$DIST/collection-sync.js" "$DIST/price-history.js" "$DIST/collection.js" .
+cp "$DIST/index.html" "$DIST/app.js" "$DIST/market-links.js" "$DIST/cardmarket-resolver.js" "$DIST/styles.css" "$DIST/card-tilt.js" "$DIST/card-tilt.css" "$DIST/binder.js" "$DIST/i18n.js" "$DIST/price-pick.js" "$DIST/collection-core.js" "$DIST/collection-store.js" "$DIST/collection-sync.js" "$DIST/price-history.js" "$DIST/price-fallback.js" "$DIST/image-fallback.js" "$DIST/collection.js" .
 cp "$DIST/theme.css" .
 mkdir -p assets
 cp "$DIST/assets/pokemon-hero.webp" "$DIST/assets/pokeball.svg" "$DIST/assets/pullfolio-logo.webp" "$DIST/assets/pullfolio-logo.svg" "$DIST/assets/pullfolio-mark.svg" "$DIST/assets/pullfolio-icon.svg" "$DIST/assets/binder-charcoal.webp" "$DIST/assets/binder-page.webp" assets/
@@ -47,7 +47,7 @@ if [ -d "$DIST/links" ]; then mkdir -p links; cp "$DIST/links/"*.json links/; fi
 if [ -d "$DIST/details" ]; then mkdir -p details; find "$DIST/details" -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} details/ \;; fi
 if [ -f "$DIST/README.md" ]; then cp "$DIST/README.md" .; fi
 if [ -f "$DIST/THIRD_PARTY_NOTICES.txt" ]; then cp "$DIST/THIRD_PARTY_NOTICES.txt" .; fi
-git add index.html app.js market-links.js cardmarket-resolver.js styles.css card-tilt.js card-tilt.css binder.js i18n.js price-pick.js collection-core.js collection-store.js collection-sync.js price-history.js collection.js .nojekyll data
+git add index.html app.js market-links.js cardmarket-resolver.js styles.css card-tilt.js card-tilt.css binder.js i18n.js price-pick.js collection-core.js collection-store.js collection-sync.js price-history.js price-fallback.js image-fallback.js collection.js .nojekyll data
 git add theme.css assets/pokemon-hero.webp assets/pokeball.svg assets/pullfolio-logo.webp assets/pullfolio-logo.svg assets/pullfolio-mark.svg assets/pullfolio-icon.svg assets/binder-charcoal.webp assets/binder-page.webp
 if [ -d links ]; then git add links; fi
 git add assets/markets assets/backs
