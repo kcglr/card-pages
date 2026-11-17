@@ -1,0 +1,380 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const core = require('../search/collection-core.js');
+const sync = require('../search/collection-sync.js');
+const supa = require('../search/collection-supabase.js');
+
+const PROJECT = 'https://abcdefghijklmnop.supabase.co';
+const IMG = 'https://pokecottagecdn.com/mastersets/images/cards/vaporeon__thumb.webp';
+const ALICE = '0b6f2f4e-5a43-4d8a-9c3e-1f0a2b3c4d5e';
+const BORA = '7c1d9e2a-3b4f-4e6a-8d0c-9f8e7d6c5b4a';
+
+// JWTs as Supabase hands them out. The stand-in trusts the signature
+// "signed"; anything else is a forged or broken token.
+function b64url(obj) {
+  return sync.toBase64(JSON.stringify(obj)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function jwt(claims, signature) {
+  return b64url({ alg: 'HS256', typ: 'JWT' }) + '.' + b64url(claims) + '.' + (signature || 'signed');
+}
+const ANON = jwt({ iss: 'supabase', ref: 'abcdefghijklmnop', role: 'anon' });
+const SERVICE = jwt({ iss: 'supabase', ref: 'abcdefghijklmnop', role: 'service_role' });
+function tokenFor(uid, extra) {
+  return jwt(Object.assign({ sub: uid, role: 'authenticated', exp: 2000000000, user_metadata: { full_name: 'Kadir Çağlar 🎴' } }, extra));
+}
+function claimsOf(token) {
+  const part = String(token).split('.')[1] || '';
+  try { return JSON.parse(sync.fromBase64(part.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((part.length + 3) % 4))); } catch (e) { return null; }
+}
+
+function card(n) {
+  return { id: '134-test-' + n, name: 'Vaporeon', lang: 'ENG', setName: 'Test', cardNumber: String(n), variant: 'Holo', image: IMG, productId: String(1000 + n) };
+}
+function copyOf(n, extra) {
+  return Object.assign({ card: card(n).id, species: '134-vaporeon', qty: 1, cond: { kind: 'raw', grade: 'NM' }, snap: core.snapOf(card(n)) }, extra || {});
+}
+
+// Postgres's jsonb keeps object keys shorter first, then byte by byte.
+const utf8 = new TextEncoder();
+function keyOrder(a, b) {
+  const x = utf8.encode(a), y = utf8.encode(b);
+  if (x.length !== y.length) return x.length - y.length;
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+}
+function jsonb(v) {
+  if (Array.isArray(v)) return v.map(jsonb);
+  if (!v || typeof v !== 'object') return v;
+  const out = {};
+  Object.keys(v).sort(keyOrder).forEach(k => { out[k] = jsonb(v[k]); });
+  return out;
+}
+
+// An in-memory stand-in for the parts of Supabase the client uses: the REST
+// API (PostgREST) in front of the binders table with its row rule, and
+// save_binder() and delete_my_binder() as supabase/schema.sql writes them.
+//   opts.offline: every request fails to connect
+//   opts.status: every request with the right key gets this HTTP status
+//   opts.rls === false: the row rule is off, so everyone sees every row
+function fakeSupabase(opts) {
+  opts = opts || {};
+  const sb = { rows: {}, calls: [], writes: 0, conflicts: 0, expired: new Set(), together: 0, held: [] };
+  function answer(status, data) {
+    const text = data === undefined ? '' : JSON.stringify(data);
+    return Promise.resolve({
+      ok: status >= 200 && status < 300,
+      status,
+      json: () => text ? Promise.resolve(JSON.parse(text)) : Promise.reject(new SyntaxError('Unexpected end of JSON input'))
+    });
+  }
+  // sb.together = n holds reads until n of them have arrived, so n devices
+  // all see the same row before any of them saves.
+  function hold(response) {
+    if (!sb.together) return response;
+    return new Promise(resolve => {
+      sb.held.push(() => resolve(response));
+      if (sb.held.length >= sb.together) {
+        sb.together = 0;
+        sb.held.splice(0).forEach(go => go());
+      }
+    });
+  }
+  sb.fetch = (url, init) => {
+    sb.calls.push({ method: init.method, url, headers: Object.assign({}, init.headers), cache: init.cache, body: init.body });
+    if (opts.offline) return Promise.reject(new TypeError('Failed to fetch'));
+    assert.ok(url.startsWith(PROJECT + '/rest/v1/'), 'only the project\'s REST API is called: ' + url);
+    if (init.headers.apikey !== ANON) return answer(401, { message: 'Invalid API key' });
+    if (opts.status) return answer(opts.status, { code: 'XX000', message: 'stand-in trouble' });
+    // No token, or a bad one, and the request runs as the anon role.
+    const bearer = /^Bearer (.+)$/.exec(init.headers.Authorization || '');
+    let uid = null;
+    if (bearer) {
+      const token = bearer[1];
+      const c = claimsOf(token);
+      if (!c || !token.endsWith('.signed') || sb.expired.has(token)) return answer(401, { code: 'PGRST303', message: 'JWT expired' });
+      if (c.role === 'authenticated') uid = c.sub;
+    }
+    const [route, query] = url.slice(PROJECT.length).split('?');
+    if (init.method === 'GET' && route === '/rest/v1/binders') {
+      if (!uid) return answer(401, { code: '42501', message: 'permission denied for table binders' });
+      const q = new URLSearchParams(query || '');
+      const cols = (q.get('select') || 'user_id,doc,version,updated_at').split(',');
+      let rows = Object.keys(sb.rows).filter(id => opts.rls === false || id === uid).map(id => Object.assign({ user_id: id }, sb.rows[id]));
+      if (q.has('limit')) rows = rows.slice(0, Number(q.get('limit')));
+      return hold(answer(200, rows.map(r => { const o = {}; cols.forEach(c => { o[c] = r[c]; }); return o; })));
+    }
+    if (init.method === 'POST' && route === '/rest/v1/rpc/save_binder') {
+      if (!uid) return answer(401, { code: '42501', message: 'permission denied for function save_binder' });
+      const args = JSON.parse(init.body);
+      assert.deepEqual(Object.keys(args).sort(), ['doc', 'expected_version'], 'named like the function\'s arguments');
+      const doc = args.doc;
+      if (!doc || typeof doc !== 'object' || doc.format !== 'pullfolio-collection') return answer(400, { code: '22023', message: 'not a pullfolio binder' });
+      if (utf8.encode(JSON.stringify(doc)).length > 10 * 1024 * 1024) return answer(400, { code: '22023', message: 'binder over 10 MB' });
+      const expected = args.expected_version == null ? 0 : args.expected_version;
+      const row = sb.rows[uid];
+      if (expected === 0 ? row : !row || row.version !== expected) { sb.conflicts++; return answer(200, null); }
+      sb.rows[uid] = { doc: jsonb(doc), version: row ? row.version + 1 : 1, updated_at: new Date().toISOString() };
+      sb.writes++;
+      return answer(200, sb.rows[uid].version);
+    }
+    if (init.method === 'POST' && route === '/rest/v1/rpc/delete_my_binder') {
+      if (!uid) return answer(401, { code: '42501', message: 'permission denied for function delete_my_binder' });
+      const had = !!sb.rows[uid];
+      delete sb.rows[uid];
+      return answer(200, had);
+    }
+    return answer(404, { code: 'PGRST202', message: 'Could not find the function' });
+  };
+  sb.cards = uid => sb.rows[uid].doc.copies.map(c => c.card).sort();
+  return sb;
+}
+
+// One browser of one person: their binder, saved prices, sign-in and sync.
+function device(sb, uid) {
+  const d = { model: new core.Model(), history: null, takes: 0, token: tokenFor(uid), asked: [] };
+  d.client = new supa.Client({ url: PROJECT, anonKey: ANON }, refused => { d.asked.push(refused); return d.token; }, sb.fetch);
+  d.local = () => ({ doc: d.model.doc, history: d.history });
+  d.take = (doc, history) => {
+    d.takes++;
+    if (sync.changes(d.model.doc, doc)) d.model.mergeIn(doc);
+    if (history) d.history = core.mergeHistory(d.history, history);
+  };
+  d.sync = () => sync.run(d.client, d.local, d.take);
+  d.cards = () => d.model.doc.copies.map(c => c.card).sort();
+  return d;
+}
+
+const kind = p => Promise.resolve().then(p).then(() => 'ok', e => e.kind || String(e));
+const ids = (...ns) => ns.map(n => card(n).id).sort();
+
+test('the project settings: only the public key and a signed-in token are used', async () => {
+  assert.equal(supa.cleanUrl(' ' + PROJECT + '/ '), PROJECT);
+  assert.equal(supa.cleanUrl('http://localhost:54321'), 'http://localhost:54321');
+  for (const bad of ['', 'abcdefghijklmnop', 'http://abcdefghijklmnop.supabase.co', PROJECT + '/rest/v1', PROJECT + '?apikey=x', 'javascript:alert(1)']) {
+    assert.equal(supa.cleanUrl(bad), '', bad);
+  }
+  assert.equal(supa.cleanKey(ANON), ANON);
+  assert.equal(supa.cleanKey('sb_publishable_AbC123_def456'), 'sb_publishable_AbC123_def456');
+  for (const secret of [SERVICE, 'sb_secret_AbC123_def456', 'nonsense', '']) assert.equal(supa.cleanKey(secret), '', secret);
+  assert.equal(supa.cleanAccess(tokenFor(ALICE)), tokenFor(ALICE), 'a name with Turkish letters in the token is fine');
+  for (const bad of [SERVICE, ANON, 'Bearer x', tokenFor(ALICE) + '\nX-Evil: 1']) assert.equal(supa.cleanAccess(bad), '', bad);
+  // A service key in the page, or in place of a sign-in, is never sent.
+  const sb = fakeSupabase();
+  const withService = new supa.Client({ url: PROJECT, anonKey: SERVICE }, () => tokenFor(ALICE), sb.fetch);
+  assert.equal(await kind(() => withService.read()), 'token');
+  const asService = new supa.Client({ url: PROJECT, anonKey: ANON }, () => SERVICE, sb.fetch);
+  assert.equal(await kind(() => asService.write(sync.fileText(core.emptyDoc(), null), '')), 'token');
+  assert.equal(sb.calls.length, 0);
+});
+
+test('a missing row reads as empty, and nobody sees another person\'s row', async () => {
+  const sb = fakeSupabase();
+  const alice = device(sb, ALICE);
+  assert.deepEqual(await alice.client.check(), { version: '' });
+  assert.deepEqual(await alice.client.read(), { sha: '', text: '' });
+  const bora = device(sb, BORA);
+  bora.model.add(copyOf(7), '2026-11-17T08:00:00.000Z');
+  await bora.sync();
+  assert.deepEqual(await alice.client.read(), { sha: '', text: '' }, 'Bora\'s row stays out of sight');
+  assert.deepEqual(await bora.client.check(), { version: '1' });
+});
+
+test('the first save inserts; a sync with nothing new writes nothing; a change saves the next version', async () => {
+  const sb = fakeSupabase();
+  const a = device(sb, ALICE);
+  a.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  const first = await a.sync();
+  assert.deepEqual([first.wrote, first.read, first.sha], [true, false, '1']);
+  const save = sb.calls.find(c => c.url === PROJECT + '/rest/v1/rpc/save_binder');
+  assert.equal(JSON.parse(save.body).expected_version, 0, 'no row yet: version 0');
+  assert.deepEqual([sb.rows[ALICE].version, sb.rows[ALICE].doc.format], [1, 'pullfolio-collection']);
+  assert.deepEqual(sb.cards(ALICE), ids(1));
+  const again = await a.sync();
+  assert.deepEqual([again.wrote, again.sha, sb.writes], [false, '1', 1]);
+  a.model.add(copyOf(2), '2026-11-17T09:00:00.000Z');
+  const next = await a.sync();
+  assert.deepEqual([next.wrote, next.sha, sb.rows[ALICE].version], [true, '2', 2]);
+  assert.equal(JSON.parse(sb.calls.filter(c => c.url.endsWith('/rpc/save_binder')).pop().body).expected_version, 1);
+});
+
+test('saved prices come back from the row in a steady order, so an unchanged binder isn\'t saved again', async () => {
+  const sb = fakeSupabase();
+  const a = device(sb, ALICE);
+  a.model.add(copyOf(22), '2026-11-16T08:00:00.000Z');
+  a.model.add(copyOf(3), '2026-11-17T08:00:00.000Z');
+  a.history = core.recordDay(null, '2026-11-16', { [card(22).id]: 5 }, 34.1);
+  a.history = core.recordDay(a.history, '2026-11-17', { [card(22).id]: 6, [card(3).id]: 2 }, 34.2);
+  await a.sync();
+  // jsonb put the shorter card id first.
+  assert.deepEqual(Object.keys(sb.rows[ALICE].doc.history.days[1].prices), [card(3).id, card(22).id]);
+  assert.equal((await a.sync()).wrote, false);
+  // Another device of the same person takes the binder and has nothing to add.
+  const b = device(sb, ALICE);
+  const took = await b.sync();
+  assert.deepEqual([took.read, took.wrote], [true, false]);
+  assert.deepEqual(core.pricesOn(b.history, '2026-11-17'), { [card(22).id]: 6, [card(3).id]: 2 });
+  assert.equal((await b.sync()).wrote, false);
+  assert.equal((await a.sync()).wrote, false);
+  assert.equal(sb.writes, 1);
+});
+
+test('two devices saving at once: the second gets a conflict, then reads, merges and saves', async () => {
+  const sb = fakeSupabase();
+  const a = device(sb, ALICE);
+  const b = device(sb, ALICE);
+  // No row yet: both try to add it.
+  a.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  b.model.add(copyOf(2), '2026-11-17T08:01:00.000Z');
+  sb.together = 2;
+  const [ra, rb] = await Promise.all([a.sync(), b.sync()]);
+  assert.deepEqual([sb.conflicts, sb.writes, sb.rows[ALICE].version], [1, 2, 2]);
+  assert.deepEqual(sb.cards(ALICE), ids(1, 2), 'nothing lost');
+  assert.equal(a.takes + b.takes, 1, 'the one that lost read the row again');
+  assert.deepEqual([ra.read, rb.read].sort(), [false, true]);
+  // Both at the same version now: both change and save at once again.
+  await a.sync();
+  a.model.add(copyOf(3), '2026-11-17T09:00:00.000Z');
+  b.model.add(copyOf(4), '2026-11-17T09:00:30.000Z');
+  sb.together = 2;
+  await Promise.all([a.sync(), b.sync()]);
+  assert.deepEqual([sb.conflicts, sb.rows[ALICE].version], [2, 4]);
+  assert.deepEqual(sb.cards(ALICE), ids(1, 2, 3, 4));
+  // Each catches up, and then there's nothing left to save.
+  await a.sync();
+  await b.sync();
+  assert.deepEqual(a.cards(), ids(1, 2, 3, 4));
+  assert.deepEqual(b.cards(), ids(1, 2, 3, 4));
+  const writes = sb.writes;
+  assert.deepEqual([(await a.sync()).wrote, (await b.sync()).wrote, sb.writes], [false, false, writes]);
+});
+
+test('a save from an old version is a conflict and changes nothing', async () => {
+  const sb = fakeSupabase();
+  const a = device(sb, ALICE);
+  const b = device(sb, ALICE);
+  a.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  await a.sync();
+  b.model.add(copyOf(2), '2026-11-17T09:00:00.000Z');
+  await b.sync();
+  const before = JSON.stringify(sb.rows[ALICE]);
+  const stale = sync.fileText(a.model.doc, null);
+  assert.equal(await kind(() => a.client.write(stale, '1')), 'conflict');
+  assert.equal(await kind(() => a.client.write(stale, '')), 'conflict', 'a row exists: no second insert');
+  assert.equal(JSON.stringify(sb.rows[ALICE]), before);
+});
+
+test('errors say what went wrong', async () => {
+  const doc = sync.fileText(core.emptyDoc(), null);
+  // offline
+  assert.equal(await kind(() => device(fakeSupabase({ offline: true }), ALICE).sync()), 'offline');
+  // token: refused, missing, expired for good, a sign-in that failed, the wrong project key, 403
+  const sb = fakeSupabase();
+  const forged = new supa.Client({ url: PROJECT, anonKey: ANON }, () => tokenFor(ALICE).replace(/signed$/, 'forged'), sb.fetch);
+  assert.equal(await kind(() => forged.read()), 'token');
+  const calls = sb.calls.length;
+  assert.equal(await kind(() => new supa.Client({ url: PROJECT, anonKey: ANON }, () => '', sb.fetch).read()), 'token');
+  assert.equal(await kind(() => new supa.Client({ url: PROJECT, anonKey: ANON }, null, sb.fetch).check()), 'token');
+  assert.equal(await kind(() => new supa.Client({ url: PROJECT, anonKey: ANON }, () => { throw new Error('popup closed'); }, sb.fetch).read()), 'token');
+  assert.equal(await kind(() => new supa.Client({ url: PROJECT, anonKey: ANON }, () => Promise.reject(new sync.SyncError('offline')), sb.fetch).read()), 'offline');
+  assert.equal(sb.calls.length, calls, 'nothing sent without a token');
+  const otherKey = jwt({ iss: 'supabase', ref: 'someoneelse00000', role: 'anon' });
+  assert.equal(await kind(() => new supa.Client({ url: PROJECT, anonKey: otherKey }, () => tokenFor(ALICE), sb.fetch).read()), 'token');
+  assert.equal(await kind(() => device(fakeSupabase({ status: 403 }), ALICE).sync()), 'token');
+  // rate
+  assert.equal(await kind(() => device(fakeSupabase({ status: 429 }), ALICE).sync()), 'rate');
+  // server: the database is down, paused, or schema.sql wasn't run
+  assert.equal(await kind(() => device(fakeSupabase({ status: 500 }), ALICE).sync()), 'server');
+  assert.equal(await kind(() => device(fakeSupabase({ status: 503 }), ALICE).client.write(doc, '')), 'server');
+  assert.equal(await kind(() => device(fakeSupabase({ status: 404 }), ALICE).client.check()), 'server');
+  // format: not a binder (never sent), a binder the database won't keep, a row that isn't one
+  const fmt = fakeSupabase();
+  const a = device(fmt, ALICE);
+  for (const bad of ['{"not": "a binder"}', '[]', 'not json', '']) assert.equal(await kind(() => a.client.write(bad, '')), 'format', bad);
+  assert.equal(fmt.calls.length, 0);
+  const huge = JSON.stringify(Object.assign(core.emptyDoc(), { pad: 'x'.repeat(10 * 1024 * 1024) }));
+  assert.equal(await kind(() => a.client.write(huge, '')), 'format', 'over 10 MB');
+  assert.equal(fmt.rows[ALICE], undefined);
+  fmt.rows[ALICE] = { doc: { not: 'a binder' }, version: 3 };
+  a.model.add(copyOf(1));
+  assert.equal(await kind(() => a.sync()), 'format');
+  assert.deepEqual([a.takes, fmt.writes, a.model.doc.copies.length], [0, 0, 1], 'a bad row changes nothing here');
+  // public: the row rule is off, so other people's rows show up
+  const open = fakeSupabase({ rls: false });
+  await device(open, BORA).sync();
+  const alice = device(open, ALICE);
+  await alice.client.write(doc, '');
+  assert.equal(await kind(() => alice.client.check()), 'public');
+  assert.equal(await kind(() => alice.sync()), 'public');
+  assert.ok(open.calls.filter(c => c.method === 'GET').every(c => /[?&]limit=2(&|$)/.test(c.url)), 'never more than two rows asked for');
+  // conflict: covered above. Without a fetch of its own, the client uses the page's.
+  const pageFetch = globalThis.fetch;
+  globalThis.fetch = fakeSupabase().fetch;
+  try {
+    assert.equal(await kind(() => new supa.Client({ url: PROJECT, anonKey: ANON }, () => tokenFor(ALICE)).check()), 'ok');
+  } finally {
+    globalThis.fetch = pageFetch;
+  }
+});
+
+test('an expired token is asked for again once, and a fresh one carries on', async () => {
+  const sb = fakeSupabase();
+  const a = device(sb, ALICE);
+  const fresh = tokenFor(ALICE, { exp: 2000003600 });
+  sb.expired.add(a.token);
+  // What the sign-in module will do: refresh when told the token was refused.
+  a.client.accessToken = refused => {
+    a.asked.push(refused);
+    if (refused) a.token = fresh;
+    return a.token;
+  };
+  a.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  assert.equal((await a.sync()).wrote, true);
+  assert.deepEqual(a.asked, [false, true, false], 'read, read again with a fresh token, save');
+  assert.deepEqual(sb.calls.map(c => c.headers.Authorization === 'Bearer ' + fresh), [false, true, true]);
+  // Still refused after asking again: the person has to sign in.
+  const b = device(sb, ALICE);
+  sb.expired.add(b.token);
+  const before = sb.calls.length;
+  assert.equal(await kind(() => b.sync()), 'token');
+  assert.deepEqual([b.asked, sb.calls.length - before], [[false, true], 2]);
+});
+
+test('the token and the key travel only in headers, never in a URL', async () => {
+  const sb = fakeSupabase();
+  const a = device(sb, ALICE);
+  a.model.add(copyOf(1, { note: 'ilk kutu' }), '2026-11-17T08:00:00.000Z');
+  await a.client.check();
+  await a.sync();
+  await a.client.read();
+  await a.client.remove();
+  assert.deepEqual(sb.calls.map(c => c.method + ' ' + c.url.slice(PROJECT.length)), [
+    'GET /rest/v1/binders?select=version&limit=2',
+    'GET /rest/v1/binders?select=doc,version&limit=2',
+    'POST /rest/v1/rpc/save_binder',
+    'GET /rest/v1/binders?select=doc,version&limit=2',
+    'POST /rest/v1/rpc/delete_my_binder'
+  ]);
+  for (const c of sb.calls) {
+    assert.ok(!c.url.includes(a.token) && !c.url.includes(ANON), 'no secret in ' + c.url);
+    assert.ok(!/token|apikey|key=|access/i.test(c.url), c.url);
+    assert.deepEqual([c.headers.apikey, c.headers.Authorization, c.cache], [ANON, 'Bearer ' + a.token, 'no-store']);
+    assert.ok(!String(c.body || '').includes(a.token), 'or in what is saved');
+  }
+});
+
+test('deleting my binder removes only my row; the next save starts again at version 1', async () => {
+  const sb = fakeSupabase();
+  const a = device(sb, ALICE);
+  const bora = device(sb, BORA);
+  a.model.add(copyOf(1), '2026-11-17T08:00:00.000Z');
+  bora.model.add(copyOf(2), '2026-11-17T08:00:00.000Z');
+  await a.sync();
+  await bora.sync();
+  assert.deepEqual(await a.client.remove(), { removed: true });
+  assert.deepEqual(Object.keys(sb.rows), [BORA]);
+  assert.deepEqual(await a.client.read(), { sha: '', text: '' });
+  assert.deepEqual(await a.client.remove(), { removed: false });
+  const r = await a.sync();
+  assert.deepEqual([r.wrote, r.sha], [true, '1']);
+  assert.deepEqual(sb.cards(BORA), ids(2));
+});

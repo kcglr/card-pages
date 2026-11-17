@@ -15,7 +15,7 @@ TESTS = Path(__file__).resolve().parent
 # Test files written for this runner. Each may require modules under search/
 # and JSON under tests/fixtures/.
 JS_TESTS = ["price-pick.test.js", "collection-core.test.js", "collection-sync.test.js", "price-history.test.js",
-            "image-fallback.test.js", "price-fallback.test.js"]
+            "image-fallback.test.js", "price-fallback.test.js", "collection-supabase.test.js"]
 
 SHIM = r"""
 async (sources) => {
