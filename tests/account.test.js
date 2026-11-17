@@ -117,6 +117,7 @@ test('Sign in goes to Supabase\'s Google sign-in with a challenge; the secret st
   assert.equal(u.searchParams.get('provider'), 'google');
   assert.equal(u.searchParams.get('redirect_to'), 'https://kcglr.github.io/card-pages/', 'back to this page, without its query');
   assert.equal(u.searchParams.get('code_challenge_method'), 's256');
+  assert.equal(u.searchParams.get('prompt'), 'select_account', 'Google asks which account, so a second one can sign in');
   const pending = JSON.parse(tab.m.get('pullfolio.account.pending'));
   assert.equal(pending.verifier.length, 43);
   assert.equal(u.searchParams.get('code_challenge'), await Acc.challengeFor(globalThis.crypto, pending.verifier));

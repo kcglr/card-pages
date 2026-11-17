@@ -297,7 +297,10 @@
   };
 
   // Off to Google. Resolves once the page is on its way (tests: once
-  // location.assign was called).
+  // location.assign was called). prompt=select_account (Supabase passes it
+  // on) makes Google ask which account every time, so a second Google
+  // account can sign in on a browser that remembers the first. Nobody is
+  // signed out of Google for it.
   Account.prototype.signIn = function () {
     var self = this;
     var verifier = makeVerifier(this.crypto);
@@ -310,7 +313,8 @@
       var url = self.project.url + "/auth/v1/authorize?provider=google" +
         "&redirect_to=" + encodeURIComponent(self.redirectTo()) +
         "&code_challenge=" + encodeURIComponent(challenge) +
-        "&code_challenge_method=s256";
+        "&code_challenge_method=s256" +
+        "&prompt=select_account";
       self.location.assign(url);
     });
   };
