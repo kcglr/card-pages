@@ -130,6 +130,30 @@ These names had a free .com and a probably-free .app, but each has a real drawba
 
 ---
 
+## Second round: short, Bindr-style names (17 Nov)
+
+Asked for after Bindr was ruled out. 149 more names were checked the same way (.com at Verisign, .app through Google's DNS, github.com). Only 9 had both .com and .app free. The four worth considering:
+
+| Name | Idea | .com | .app | GitHub | Clashes found (web search) | Worry |
+|---|---|---|---|---|---|---|
+| **Chasefold** | "chase cards", the ones collectors hunt, plus a binder that folds | Free | Probably free | Free | None | "Chase" is also a big bank's name |
+| **Spritebind** | the site's pixel-sprite look, plus bind | Free | Probably free | Free | None | SPRITE is Coca-Cola's well-known drink mark |
+| **Kartbind** | *kart* (Turkish "card") plus bind; reads in both languages | Free | Probably free | Free | None | English speakers may think of go-karts |
+| **Binderflip** | flipping through binder pages, the site's main action | Free | Probably free | Free | None | Many apps already start with "Binder…" (see Binderden) |
+
+Also free on both, but left out:
+- **Pullbind:** too close to Pullfolio, the name we're leaving.
+- **Dexsleeve:** "dex" points at the Pokédex.
+- **Glossbind:** "gloss binding" is a printing term.
+- **Chasefile:** weaker than Chasefold.
+
+Short names with only the .app free (the .com is taken), not checked for clashes yet: Bindsy, Bindoo, Bindova, Bindzy and Sleevly.
+
+Ruled out in this round:
+- **Bindry:** one letter from Bindr, and Bindito is a card-scanner app.
+- **Holofy:** a video-sales software company.
+- **Nearly every short English blend:** taken (bindo, bindit, ninefold, pullbook, holobook, foilbook, pixdex, kardo and so on).
+
 ## Rejected names
 
 ### Bindr (asked about later on 17 Nov)

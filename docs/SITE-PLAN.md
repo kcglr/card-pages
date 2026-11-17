@@ -371,6 +371,8 @@ history is finished first.
 
 **Decided on 2026-11-17:**
 
+- **Order:** finish the site first, so everything works properly. Accounts
+  (Phase B) and the name (#4) come after that.
 - **#1 and #2:** Supabase, with Google sign-in.
 - **Signing in is optional.** It's only needed to save a binder. Anyone can
   look up a Pokémon and flip through its binder without an account.
