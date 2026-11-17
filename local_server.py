@@ -91,12 +91,6 @@ def static_path(url_path: str) -> Path | None:
         return SEARCH / url_path.lstrip("/")
     if re.fullmatch(r"/(links|details)/\d+-[a-z0-9-]+\.json", url_path):
         return SEARCH / "dist" / url_path.lstrip("/")
-    for folder in ("sample", "sample_single", "out"):
-        if url_path.startswith(f"/{folder}/"):
-            base = ROOT / folder
-            candidate = (ROOT / url_path.lstrip("/")).resolve()
-            if candidate.is_relative_to(base) and candidate.suffix.lower() in {".html", ".jpg", ".png", ".json"}:
-                return candidate
     return None
 
 
@@ -169,7 +163,6 @@ def main() -> None:
         raise SystemExit(f"Could not start on port {args.port}: {exc}. Try start.ps1 -Port 8001.") from exc
     url = f"http://127.0.0.1:{server.server_port}/"
     print(f"Card search: {url}", flush=True)
-    print(f"One Piece sample: {url}sample/grid.html", flush=True)
     print("Card data downloads on first use. Images and live prices need internet.", flush=True)
     print("Press Ctrl+C to stop.", flush=True)
     if args.open:

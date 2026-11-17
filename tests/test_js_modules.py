@@ -1,7 +1,7 @@
 """Runs the node:test files of the browser modules in headless Chrome.
 
-This PC has no Node.js, but Playwright and Chrome are already set up for
-render.py. A small stand-in for `node:test`, `node:assert/strict` and
+This PC has no Node.js, but Playwright and Chrome are already set up
+(requirements.txt). A small stand-in for `node:test`, `node:assert/strict` and
 `require()` runs each test file as written, so `node --test tests` would run
 the same files where Node is installed.
 """

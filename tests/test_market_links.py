@@ -6,8 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import market_links as links
-import render
-import masterset
 from search import build_index
 
 
@@ -231,19 +229,9 @@ class ParsingAndResolutionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(links, "CACHE", Path(folder)), patch.object(links, "known_consoles", return_value={}), patch.object(links, "_fetch_products", side_effect=urllib.error.URLError("offline")):
             self.assertEqual(links.resolve_pricecharting(card())["status"], "unavailable")
 
-    def test_renderer_never_labels_tcg_link_as_pricecharting(self):
-        payload = render.card_payload({"name": "Mew ex", "set": "151 · 151/165", "lang": "ENG", "link": "https://www.tcgplayer.com/product/516566"}, "Pokemon", None)
-        self.assertIn("www.pricecharting.com/search-products", payload["pcUrl"])
-        self.assertFalse(payload["pcDirect"])
-
-    def test_explicit_link_survives_masterset_and_catalog_conversion(self):
+    def test_explicit_link_survives_catalog_conversion(self):
         raw = {"id": "test", "name": "Mew ex", "set": {"name": "151"}, "cardNumber": "151/165", "region": "International", "variant": "Holo", "pricechartingUrl": product()["url"]}
-        self.assertEqual(masterset.convert_card(raw)["sources"]["pricecharting_url"], product()["url"])
         self.assertEqual(build_index.slim_card(raw, "516566")["pricechartingUrl"], product()["url"])
-
-    def test_explicit_market_sources_take_priority_over_legacy_link(self):
-        original = {"name": "Mew ex", "set": "151 · 205/165", "link": product()["url"], "sources": {"pricecharting_url": product(slug="mew-ex-205")["url"]}}
-        self.assertEqual(render.card_payload(original, "Pokemon", None)["pcUrl"], product(slug="mew-ex-205")["url"])
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ name belongs to another card site). The brand name lives in one place,
 
 The public search app uses `search/theme.css` on top of the shared card styles.
 Keep `theme.css`, `i18n.js`, `binder.js` and `assets/` alongside `index.html`
-when publishing. Both the catalog builder and search publish script include
+when publishing. The catalog builder (`build_index.py copy_app`) includes
 them. The Windows server serves the same files from `search/`.
 
 ## Brand and binder assets
@@ -139,7 +139,9 @@ is the same every time, because the random order is seeded with the Pokémon's
 number. "Find another Pokémon" above the title, or "Find a Pokémon" in the
 top bar, goes back to the cover.
 
-Earlier attempts are kept in `design/`:
+Small previews of the earlier attempts are kept in `design/archive/`. The
+full-size files (`design/cover/`, `design/cover-90s/`) were removed on
+2026-11-17 and are still in the git history:
 - the red leather texture (job `e3783826-4673-4567-ae0e-7d9d052835fc`);
 - a black leather and gold cover (jobs `c838348a-eb12-44b1-8bf3-c6deead007df` and `50f90a94-9749-4a46-9f81-feab686f02fa`);
 - a glossy teal 90s vinyl cover with official artwork on it (jobs `3384ce07-399d-46be-bee9-25e8ea0396b7` and `2caaaaa9-b4d0-4bee-a310-f1015f98c972`, texture `f4cdac11-add3-446e-a3b9-a71a800f3e31`).
@@ -189,11 +191,12 @@ to its width at 56 and 28 px.
 
 `design/logo-pixel/src/build.py` regenerates all of them. It needs Pillow, so
 run it with the project venv. The 12 Higgsfield logo options rejected
-earlier are in `design/logo-options/`.
+earlier were in `design/logo-options/`, removed on 2026-11-17 (still in the
+git history).
 
 `pokemon-hero.webp` (job `a107f38e-1cdc-4d7a-b921-d4955649227d`) and
 `pokeball.svg` belong to the earlier design and are no longer referenced by the
-page. They are still copied by the build and publish scripts so the live site
+page. They are still copied by the build so the live site
 keeps serving them.
 
 ## Interface
@@ -295,7 +298,7 @@ downloaded once from its own domain and kept at 64×64:
 | `collectr.png` | `https://getcollectr.com/assets/webclip.png` |
 
 They are used only to name the site each tile links to. The build
-(`build_index.py copy_app`) and `publish.sh` copy the logos and `details/`.
+(`build_index.py copy_app`) copies the logos and `details/`.
 
 ### Card backs
 
@@ -319,8 +322,8 @@ Bulbagarden Archives scans:
 | `jp-old.webp` | `https://archives.bulbagarden.net/media/upload/1/11/JPCardback.jpg` |
 
 They are The Pokémon Company's card art, used, like the card scans, only to
-show the cards themselves. `build_index.py copy_app`, `publish.sh` and
-`local_server.py` include them.
+show the cards themselves. `build_index.py copy_app` and `local_server.py`
+include them.
 
 ## Scheduled publisher follow-up
 
@@ -354,13 +357,13 @@ another machine with a `GH_PAGES_TOKEN`.
 App releases still go through `cache/pages-repo` under your own name. Pull
 first, because the weekly job adds catalog commits.
 
-**`search/publish.sh` now refuses an incomplete catalog (2026-11-17).**
-- It replaces the live `data/` with `search/dist/data`, which doesn't exist on
-  this PC, so running it here would have emptied the site.
-- It now stops before cloning when that folder has no `index.json` or fewer
-  than 1,000 catalog files, and before copying when it has under 90% of the
-  live count.
-- `tests/test_local.py` checks this.
+**`search/publish.sh` was removed (2026-11-17).** It needed the revoked
+`GH_PAGES_TOKEN` and a `/workspace/cardgrid` checkout, so it no longer
+worked, and it replaced the live `data/` with `search/dist/data`, which could
+have emptied the site from this PC. The weekly Action publishes the data; app
+releases go through `cache/pages-repo` as above. The root `publish.sh`,
+`render.py`, `masterset.py`, `sample/` and `sample_single/` (the old CardGrid
+pages) went at the same time; they are in the git history.
 
 ## Collectr prices
 
