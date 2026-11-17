@@ -249,9 +249,16 @@ two browsers. B's binder must never show A's cards.
 
 - **Only to save.** Searching and flipping through binders never needs an
   account. My binder works without one, as before, kept in this browser.
-  The account panel sits behind the sync chip in My binder. For now it shows
-  only after `?accounts=1` is opened once on a device. `?accounts=0` hides it
-  again.
+  For now accounts show only after `?accounts=1` is opened once on a device
+  (or while signed in). `?accounts=0` hides them again, and the page is then
+  exactly as before.
+- **Where it is.** A "Sign in" button in the top bar, between My binder and
+  EN/TR; once signed in, your initial with a dot for how saving is going
+  (green saved, amber saving, red not saved). It opens My binder at the
+  account card, right under the title: signed out, a line, "Sign in with
+  Google" and the privacy note; signed in, one row with "Save now" and
+  "More" (Download my data, Sign out, Delete my data). GitHub sync is under
+  "Advanced" in that card.
 - **Google, through Supabase, with PKCE.** "Sign in with Google" sends the
   page to Supabase, which passes the person on to Google. Supabase then sends
   them back to the page with a one-time code. Only the tab that started the
