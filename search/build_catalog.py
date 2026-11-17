@@ -186,7 +186,8 @@ def index_products(tcg: dict, history: dict[str, set]) -> tuple[dict, dict, dict
     groups: dict[int, dict] = {}
     for cat, glist in tcg["groups"].items():
         for g in glist:
-            groups[int(g["groupId"])] = {**g, "cat": int(cat)}
+            # every use reads the cleaned day: no date rather than TCGCSV's build time
+            groups[int(g["groupId"])] = {**g, "cat": int(cat), "publishedOn": group_date(g.get("publishedOn"))}
     products: dict[str, dict] = {}
     by_number: dict[tuple, list] = defaultdict(list)
     for (cat, gid), plist in tcg["products"].items():
@@ -222,6 +223,19 @@ def set_date(meta: dict, lang: str) -> str:
     if isinstance(value, dict):
         value = value.get(lang) or next(iter(value.values()), "")
     return str(value or "")[:10]
+
+
+# TCGplayer dates a group at midnight ("2009-02-10T00:00:00"). A group it
+# never dated (old promos, vending machine cards) comes from TCGCSV with the
+# moment TCGCSV built its file ("2026-11-16T20:00:05.7404829Z") instead. That
+# isn't a release date, and it moves forward every week.
+GROUP_DATE = re.compile(r"\d{4}-\d\d-\d\d(T\d\d:\d\d:\d\d)?")
+
+
+def group_date(value) -> str:
+    """A TCGplayer group's release day ("2009-02-10"), or "" when it has none."""
+    text = str(value or "")
+    return text[:10] if GROUP_DATE.fullmatch(text) else ""
 
 
 def days_apart(a: str, b: str) -> int:
@@ -878,6 +892,23 @@ def pair(rows: list[dict], old: list[dict], votes: dict, crosswalk: dict) -> tup
         if cid and cid not in taken:
             paired[i] = (old_by_id.get(cid) or {"id": cid}, "crosswalk")
             taken.add(cid)
+    # A label's wording can change while the printing stays the same (a
+    # corrected year turned "Expansion Stamp" into "PRERELEASE Stamp"). A
+    # card or product with one printing in the crosswalk and one now keeps
+    # its id.
+    def source(nk: str) -> str:
+        return "|".join(nk.split("|", 2)[:2])
+    walk_by_source: dict[str, list] = defaultdict(list)
+    for nk, cid in crosswalk.items():
+        walk_by_source[source(nk)].append(cid)
+    rows_by_source: dict[str, list] = defaultdict(list)
+    for i, r in enumerate(rows):
+        rows_by_source[source(r["_nk"])].append(i)
+    for key, idxs in rows_by_source.items():
+        cids = walk_by_source.get(key) or []
+        if len(idxs) == 1 and len(cids) == 1 and idxs[0] not in paired and cids[0] not in taken:
+            paired[idxs[0]] = (old_by_id.get(cids[0]) or {"id": cids[0]}, "crosswalk")
+            taken.add(cids[0])
     for r in rows:
         r["_codes"] = codes_for(r, votes)
 

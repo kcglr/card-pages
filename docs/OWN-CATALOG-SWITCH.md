@@ -311,13 +311,56 @@ the site's own `reconcile()` (`search/check_catalog_binder.py`):
      history built here for the new list (145 weeks, 57,079 series). With
      it, a build with no cache gives the report's 64,786 exactly. With
      today's `history/`, built for the old list, it would give 64,753.
-4. Release the app through `cache/pages-repo`, with these files:
-   - `app.js`, `i18n.js`, `index.html`;
+     Done: site 334946a.
+   - **Done:** dry run 2 (run 44111506850) matched, with English 35,884 and
+     Japanese 28,902. The real run (44111985174) put the list in the site
+     (b8fa1f2).
+     - The history came from the site's `history/` with no downloads.
+     - The prices reused the daily run's archive.
+     - PriceCharting answered 429 at the start, so it asked nothing more,
+       and all 37,680 links it had were kept.
+4. Done: the app released through `cache/pages-repo` as r14 (ffa4b3b):
+   - `app.js`, `i18n.js`, `index.html`, `theme.css`;
    - `image-fallback.js`, `price-fallback.js`, `collection-core.js`;
-   - updated `release.json` and `README.md`. The site's `release.json` still
-     describes PokéCottage's details.
+   - `release.json` and `README.md`, which now describe the new sources.
 5. The site repo's git history still holds the old PokéCottage data.
    Removing that means rewriting its history, which is a separate decision.
+
+### After going live
+
+The live check (Chrome, Firefox and WebKit, fresh browsers) found:
+
+- **No requests** to PokéCottage, its price worker or tcgcsv.com.
+- **Pictures** come from TCGdex and TCGplayer.
+- **The footer** carries TCGplayer's notice in English and Turkish.
+- **Old binders:** a My binder saved by the old app, with PokéCottage
+  picture links, opens without asking PokéCottage, and its pictures come
+  back from TCGplayer.
+
+Two things it turned up:
+
+- **Wrong release dates, fixed in the builder.** TCGCSV gives 36 groups that
+  TCGplayer never dated the moment it built its file as `publishedOn`
+  (`2026-11-16T20:00:05.74…Z`). Examples: the JP vending machine series,
+  CoroCoro and unnumbered promos, EN Burger King, Nintendo and POP promos.
+  - 359 printings showed "Released Nov 16, 2026" and sorted as the newest.
+    Their date would have moved every week.
+  - A real date is midnight (`2009-02-10T00:00:00`). The builder now treats
+    anything else as no date (`group_date()`), so these printings show no
+    release date and sort last.
+  - The fake year also labelled 12 EX-era Nintendo prerelease promos
+    "Expansion Stamp", the label used only from 2010 on. They are now
+    "PRERELEASE Stamp", as TCGplayer names them.
+  - Their ids stay the same. The crosswalk is keyed by label, so it now has a
+    fallback: a card or product with one printing last time and one now keeps
+    its id when only the label's wording changed.
+  - An offline build gives the same 35,884 / 28,902 printings and changes no
+    id. Only those 359 dates and 12 labels differ.
+  - The fix reaches the site with the next catalog run.
+- **Some Japanese printings have no picture anywhere.** TCGplayer answers
+  403 for the product picture and TCGdex 404, so the card back shows.
+  Examples: Vaporeon's Master Ball Holo printings and Pikachu's unnumbered
+  promos. Only another picture source would fix this.
 
 ## How to reproduce
 

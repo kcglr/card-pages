@@ -374,6 +374,25 @@ class Pairing(unittest.TestCase):
         self.assertEqual(paired[0][0]["id"], "134-x-1-old")
         self.assertEqual(paired[0][1], "crosswalk")
 
+    def test_a_renamed_label_keeps_its_id(self):
+        # a 2005 prerelease promo was "Expansion Stamp" while its group's date
+        # was TCGCSV's build time; with no date it is "PRERELEASE Stamp"
+        r = row(variant="PRERELEASE Stamp", productId="286614", _nk="ENG|p:286614|PRERELEASE Stamp",
+                _setkeys=["g:1423"], _setcode="", cardNumber="41/110", _nkey="41")
+        olds = [old("103-ex3-41-setStamp", "Expansion Stamp", pid="286614", number="41/110")]
+        paired, lost = bc.pair([r], olds, {}, {"ENG|p:286614|Expansion Stamp": "103-ex3-41-setStamp"})
+        self.assertEqual(paired[0], (olds[0], "crosswalk"))
+        self.assertEqual(lost, {})
+
+    def test_a_renamed_label_is_not_guessed_among_several(self):
+        # the card had two printings last time: which one it now is isn't known
+        r = row(variant="PRERELEASE Stamp", _nk="ENG|d:swsh4/30|PRERELEASE Stamp")
+        walk = {"ENG|d:swsh4/30|Standard": "134-swsh4-30-normal",
+                "ENG|d:swsh4/30|Expansion Stamp": "134-swsh4-30-setStamp"}
+        paired, _ = bc.pair([r], [old("134-swsh4-30-normal", "Standard"), old("134-swsh4-30-setStamp", "Expansion Stamp")],
+                            {}, walk)
+        self.assertNotEqual((paired.get(0) or ({}, ""))[1], "crosswalk")
+
     def test_assign_ids_mints_unique_new_ids(self):
         species = bc.Species(SPECIES)
         rows = {134: [row(), row(variant="Standard", productId="333", _nk="ENG|p:333|Standard",
@@ -547,6 +566,41 @@ class SmallBuild(unittest.TestCase):
         jp = next(x for x in rows[134] if x["lang"] == "JP")
         self.assertEqual((jp["image"], jp["imageLarge"]),
                          (bc.CDN + "444_in_400x400.jpg", bc.CDN + "444_in_1000x1000.jpg"))
+
+
+class GroupDates(unittest.TestCase):
+    """TCGCSV dates groups TCGplayer never dated with its own build time."""
+    BUILD_TIME = "2026-11-16T20:00:05.7404829Z"
+
+    def test_a_real_date_is_kept(self):
+        self.assertEqual(bc.group_date("2009-02-10T00:00:00"), "2009-02-10")
+        self.assertEqual(bc.group_date("2025-09-05"), "2025-09-05")
+
+    def test_the_build_time_is_no_date(self):
+        self.assertEqual(bc.group_date(self.BUILD_TIME), "")
+        self.assertEqual(bc.group_date("2026-11-16T20:00:05.740154Z"), "")
+        self.assertEqual(bc.group_date(None), "")
+        self.assertEqual(bc.group_date(""), "")
+
+    def test_undated_promos_get_no_release_date(self):
+        tdx, tcg = fixture()
+        tcg["groups"][85].append({"groupId": 24206, "name": "Vending Machine cards Series 1 (Blue)",
+                                  "publishedOn": self.BUILD_TIME})
+        tcg["products"][(85, 24206)] = [{"productId": 555, "name": "Vaporeon",
+                                         "extendedData": ext(number="134", rarity="Common", jtype="Water")}]
+        tcg["groups"][3].append({"groupId": 2175, "name": "Burger King Promos", "publishedOn": self.BUILD_TIME})
+        tcg["products"][(3, 2175)] = [{"productId": 666, "name": "Vaporeon (Burger King)",
+                                       "extendedData": ext(number="9/12", rarity="Promo", ctype="Water")}]
+        tcg["subtypes"].update({"555": {"Normal": True}, "666": {"Holofoil": True}})
+        builder = bc.Builder(tdx, tcg, {}, bc.Species(SPECIES))
+        rows = bc.printing_rows(builder.build())[134]
+        dated = {x["productId"]: x["released"] for x in rows}
+        self.assertEqual(dated.get("555"), "")
+        self.assertEqual(dated.get("666"), "")
+        # a dated group keeps its day, and the undated ones sort after it
+        self.assertEqual(dated["444"], "2025-01-24")
+        row = {x["productId"]: {**x, "id": x["productId"]} for x in rows}
+        self.assertGreater(bc.sort_key(row["555"]), bc.sort_key(row["444"]))
 
 
 class PublishedHistory(unittest.TestCase):
