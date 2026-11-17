@@ -20,7 +20,11 @@ what it did before, and nothing was published.
     `If-Modified-Since`, one request at a time 250 ms apart, sending our User-Agent.
   - The first full sync took 1,369 requests and about 18 minutes. The second
     run made 1 request.
-- **The build** takes about 30 s. It never writes into `cache/pages-repo`.
+  - TCGdex's live API is asked for its English set list once (with its ETag),
+    then once for each set the zip lacks or has fewer cards of; answers are
+    saved in `cache/own-catalog/tcgdex-api/` and asked again only when a set's
+    card count changes. The first run made 9 requests, the next ones 1.
+- **The build** takes about 45 s. It never writes into `cache/pages-repo`.
 - **Downloads** are cached in `cache/own-catalog/tcgdex/` and `cache/own-catalog/tcgcsv/`.
 - **Options:**
   - `--only 134-vaporeon …` does a trial run.
@@ -44,14 +48,19 @@ It makes the same files as today: `data/<key>.json`, `data/index.json` and
 ## Results
 
 Today's catalog has 81,659 printings of 1,025 Pokémon. The new list has
-64,705 printings of the same 1,025 Pokémon: 35,877 English and 28,828
-Japanese. 62,049 of them (95.9%) have a TCGplayer product, against 95.5% today.
+64,786 printings of the same 1,025 Pokémon: 35,884 English and 28,902
+Japanese. 62,130 of them (95.9%) have a TCGplayer product, against 95.5% today.
 
 | | Today | Kept (same id) | Lost | New |
 |---|---:|---:|---:|---:|
-| English | 35,747 | 33,499 (93.7%) | 2,248 | 2,378 |
-| Japanese | 29,310 | 25,474 (86.9%) | 3,836 | 3,354 |
+| English | 35,747 | 33,504 (93.7%) | 2,243 | 2,380 |
+| Japanese | 29,310 | 25,476 (86.9%) | 3,834 | 3,426 |
 | Chinese | 16,602 | 0 | 16,602 | 0 |
+
+(Second run, with the pictures and the live API. The first run had 64,705
+printings. The difference comes mostly from TCGdex cards with no Dex
+number, whose Pokémon now comes from the name: 114 English, all of ME06
+Delta Reign's, and 387 Japanese.)
 
 - **Print codes.** 1,933 of the lost printings (1,293 English, 640 Japanese)
   are PokéCottage's print-code versions of EX-era and ADV-era cards (labels like
@@ -59,19 +68,48 @@ Japanese. 62,049 of them (95.9%) have a TCGplayer product, against 95.5% today.
   of English and 88.9% of Japanese printings are kept.
 - **Saved binder cards.** Today's 81,659 printings were each saved as a binder
   copy and run through the site's own `reconcile()`:
-  - Every kept printing finds its card by id: 33,499 English and 25,474 Japanese.
+  - Every kept printing finds its card by id: 33,504 English and 25,476 Japanese.
   - 52 copies would move to another card by a fallback rule.
   - The rest are marked "not in the catalog" and kept. None is removed.
-- **New releases arrive on their own.** ME06 Delta Reign (192 printings),
-  McDonald's Promos 2026 (15) and November's Japanese special deck set come in
-  from TCGplayer alone. TCGdex has no cards for them yet, and when it does,
-  they will merge. Of the TCGdex sets, 182 are matched by their own TCGplayer
+- **New releases arrive on their own.** ME06 Delta Reign has 204
+  printings, all with TCGdex's names, numbers and pictures: the zip had its
+  141 cards but no Dex numbers, so the Pokémon now comes from the card name.
+  McDonald's Promos 2026 (15) and November's Japanese special deck set come
+  in from TCGplayer alone. TCGdex's live API had no newer English set on
+  2026-11-17; the 8 sets it has and the zip lacks (or has fewer cards of) are
+  older extras such as "Jumbo cards" and "Mega Evolution Energy", listed in
+  the report and not added. Of the TCGdex sets, 182 are matched by their own TCGplayer
   group id, 116 by product ids, 58 by Japanese set code, 18 by release date
   and 1 by name.
 - **Product ids.** 30,999 English and 24,098 Japanese kept printings have
   the same product as today. Most of the 1,497 that differ point at a more
   exact product: TCGplayer's separate "(Cosmos Holo)", "(Mirror Holofoil)"
   and Shadowless 1st Edition products.
+
+### Pictures
+
+The rule decided on 2026-11-17 (`CARD-LIST-OPTIONS.md` §6.4): English takes
+TCGdex's picture first, then TCGplayer's; Japanese takes TCGplayer's first,
+then TCGdex's.
+
+| | TCGdex | TCGplayer | None |
+|---|---:|---:|---:|
+| English | 31,593 | 4,291 | 0 |
+| Japanese | 1,339 | 27,563 | 0 |
+
+- 3,151 of the English TCGplayer pictures are on printings that are a
+  TCGplayer product of their own (stamps, Poké Ball patterns, jumbos), whose
+  picture shows them. The other 1,140 are cards TCGdex doesn't have.
+- English printings use 22,109 different pictures (29,563 today); Japanese
+  24,077 (22,233 today).
+- **A sample of 88 TCGdex addresses** (headers only, one at a time):
+  - English: 3 of 64 missing, all on printings with a TCGplayer product.
+  - Japanese: 21 of 24 missing. The 1,339 Japanese printings with a TCGdex
+    picture come from 20 old sets TCGplayer doesn't sell (E1, VS1, PCG2–9,
+    SM1p, SM2p, neo2–4…), and TCGdex has few pictures for those. Most would
+    show a card back.
+- `build-report.json` has `pictures` (these counts), `tcgdexLive` (sets added
+  and older ones listed) and `dexFromName`.
 
 ### What is still missing
 
@@ -105,10 +143,14 @@ Japanese. 62,049 of them (95.9%) have a TCGplayer product, against 95.5% today.
 
 1. **Pictures.**
    - `collection-core.js` keeps saved pictures only from PokéCottage (`IMAGE_HOST`).
-   - `image-fallback.js` only knows PokéCottage addresses.
+   - `image-fallback.js` only knows PokéCottage addresses. It needs to swap a
+     TCGdex picture that fails for the printing's TCGplayer picture
+     (`productId`), then the card back.
    - Both need TCGplayer's CDN and `assets.tcgdex.net`.
-   - The TCGdex picture addresses for cards without a TCGplayer product are
-     built from the set and number; they weren't checked one by one.
+   - The TCGdex addresses of zip cards are built from the series, set and
+     number. Only the live API says which cards have a picture. For the
+     Japanese ones, a one-time look at those 20 sets on the API (20
+     requests, saved) would leave out the missing ones.
 2. **Find its printing.** In 52 cases, findCard's product or set fallback moves
    a lost copy onto a card that shares its label (for example, a lost Silver
    Deck Kit 1st Edition moves onto the Unlimited one). Worth a look before
@@ -126,4 +168,4 @@ Japanese. 62,049 of them (95.9%) have a TCGplayer product, against 95.5% today.
 - `search/build_catalog.py`: the builder, ids, comparison and guards.
 - `search/check_catalog_binder.py`: the binder check.
 - `search/catalog-overrides.json`: hand fixes, empty for now.
-- `tests/test_build_catalog.py`: 38 tests.
+- `tests/test_build_catalog.py`: 48 tests.

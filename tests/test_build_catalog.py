@@ -520,10 +520,193 @@ class SmallBuild(unittest.TestCase):
         rows = bc.printing_rows(self.units)
         r = next(x for x in rows[134] if x["variant"] == "Standard" and x["lang"] == "ENG")
         self.assertEqual(r["set"], "Vivid Voltage · 030/185")
-        self.assertEqual(r["image"], bc.CDN + "222_400w.jpg")
         self.assertEqual(r["tcgUrl"], "https://www.tcgplayer.com/product/222")
         self.assertEqual(r["region"], "International")
         self.assertEqual(r["_artist"], "Artist A")
+
+    def test_english_pictures_come_from_tcgdex_first(self):
+        rows = bc.printing_rows(self.units)
+        eng = {x["variant"]: x for x in rows[134] if x["lang"] == "ENG"}
+        folder = "https://assets.tcgdex.net/en/swsh/swsh4/030/"
+        self.assertEqual((eng["Standard"]["image"], eng["Standard"]["imageLarge"]),
+                         (folder + "low.webp", folder + "high.webp"))
+        # a reverse holo on the card's own product shows the plain card
+        self.assertEqual(eng["Reverse Holo"]["image"], folder + "low.webp")
+        # the Prize Pack printing is a TCGplayer product of its own, whose picture shows its stamp
+        prize = next(x for x in eng.values() if x["productId"] == "333")
+        self.assertEqual((prize["image"], prize["imageLarge"]),
+                         (bc.CDN + "333_in_400x400.jpg", bc.CDN + "333_in_1000x1000.jpg"))
+
+    def test_japanese_pictures_come_from_tcgplayer_first(self):
+        rows = bc.printing_rows(self.units)
+        jp = next(x for x in rows[134] if x["lang"] == "JP")
+        self.assertEqual((jp["image"], jp["imageLarge"]),
+                         (bc.CDN + "444_in_400x400.jpg", bc.CDN + "444_in_1000x1000.jpg"))
+
+
+class Pictures(unittest.TestCase):
+    def unit(self, lang, image=None, local="030"):
+        code = "en" if lang == "ENG" else "ja"
+        return {"lang": lang, "tcgdex": {"lang": code, "serie": "swsh", "set": "swsh4", "local": local, "image": image}}
+
+    def test_order_by_language(self):
+        folder = "https://assets.tcgdex.net/ja/swsh/swsh4/030/"
+        self.assertEqual(bc.picture(self.unit("JP"), "9", "9"),
+                         (bc.CDN + "9_in_400x400.jpg", bc.CDN + "9_in_1000x1000.jpg"))
+        self.assertEqual(bc.picture(self.unit("JP"), ""), (folder + "low.webp", folder + "high.webp"))
+        self.assertEqual(bc.picture({"lang": "ENG", "tcgdex": None}, "9"),
+                         (bc.CDN + "9_in_400x400.jpg", bc.CDN + "9_in_1000x1000.jpg"))
+        self.assertEqual(bc.picture({"lang": "ENG", "tcgdex": None}, ""), ("", ""))
+
+    def test_live_cards_say_whether_tcgdex_has_a_picture(self):
+        live = self.unit("ENG", image="https://assets.tcgdex.net/en/me/me06/001")
+        self.assertEqual(bc.picture(live, "5", "5")[1], "https://assets.tcgdex.net/en/me/me06/001/high.webp")
+        # the API gave no picture: TCGplayer's, else none
+        self.assertEqual(bc.picture(self.unit("ENG", image=""), "5", "5")[0], bc.CDN + "5_in_400x400.jpg")
+        self.assertEqual(bc.picture(self.unit("ENG", image=""), ""), ("", ""))
+
+
+# ---------------------------------------------------------------- the TCGdex live API
+
+def live_routes(listing, details, etag='"v1"'):
+    def answer_list(headers):
+        if headers.get("If-None-Match") == etag:
+            return 304, {}, b""
+        return 200, {"Etag": etag}, body(listing)  # as the API spells it
+    routes = {f"{src.TCGDEX_API}/en/sets": answer_list}
+    for sid, data in details.items():
+        routes[f"{src.TCGDEX_API}/en/sets/{sid}"] = (200, {}, body(data))
+    return routes
+
+
+class LiveApi(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name)
+        self.today = datetime(2026, 11, 17).date()
+        self.tdx = {
+            "sets": {
+                "data/Sword & Shield/Vivid Voltage.ts": {"id": "swsh4", "asia": False},
+                "data/Mega Evolution/Delta Reign.ts": {"id": "me06", "asia": False},
+            },
+            "cards": [
+                {"set": "data/Sword & Shield/Vivid Voltage.ts", "localId": "030", "name": {"en": "Vaporeon"}},
+                {"set": "data/Mega Evolution/Delta Reign.ts", "localId": "001", "name": {"en": "Bulbasaur"}},
+            ],
+        }
+        self.listing = [{"id": "swsh4", "name": "Vivid Voltage", "cardCount": {"total": 1, "official": 185}},
+                        {"id": "me06", "name": "Delta Reign", "cardCount": {"total": 2, "official": 141}},
+                        {"id": "me10", "name": "Newer Still", "cardCount": {"total": 1, "official": 90}},
+                        {"id": "jumbo", "name": "Jumbo cards", "cardCount": {"total": 1, "official": 1}}]
+        brief = lambda sid, local, name: {"id": f"{sid}-{local}", "localId": local, "name": name,
+                                          "image": f"https://assets.tcgdex.net/en/me/{sid}/{local}"}
+        self.details = {
+            "me06": {"id": "me06", "name": "Delta Reign", "releaseDate": "2026-11-07",
+                     "cardCount": {"official": 141, "total": 2}, "serie": {"id": "me", "name": "Mega Evolution"},
+                     "cards": [brief("me06", "001", "Bulbasaur"), brief("me06", "002", "Ivysaur")]},
+            "me10": {"id": "me10", "name": "Newer Still", "releaseDate": "2026-11-14",
+                     "cardCount": {"official": 90, "total": 1}, "serie": {"id": "me", "name": "Mega Evolution"},
+                     "cards": [brief("me10", "005", "Pikachu")]},
+            "jumbo": {"id": "jumbo", "name": "Jumbo cards", "releaseDate": "2014-01-01",
+                      "cardCount": {"official": 1, "total": 1}, "serie": {"id": "misc", "name": "Misc"},
+                      "cards": [brief("jumbo", "1", "Pikachu")]},
+        }
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_one_request_per_new_set_then_the_cache(self):
+        http = FakeHttp(live_routes(self.listing, self.details))
+        live = src.fetch_tcgdex_live(self.folder, http, self.tdx, "en", today=self.today)
+        urls = [u for u, _ in http.calls]
+        # the list, then me06 (more cards than the zip), me10 (not in it) and jumbo; never swsh4
+        self.assertEqual(len(urls), 4)
+        self.assertNotIn(f"{src.TCGDEX_API}/en/sets/swsh4", urls)
+        self.assertEqual(live["requests"], 4)
+        self.assertEqual(sorted(s["id"] for s in live["sets"]), ["me06", "me10"])
+        self.assertEqual([s["id"] for s in live["older"]], ["jumbo"])
+        me06 = next(s for s in live["sets"] if s["id"] == "me06")
+        self.assertEqual(me06["_zipPath"], "data/Mega Evolution/Delta Reign.ts")
+
+        # next week: the list answers 304 and no set is asked again
+        again = FakeHttp(live_routes(self.listing, self.details))
+        live = src.fetch_tcgdex_live(self.folder, again, self.tdx, "en", today=self.today)
+        self.assertEqual(again.calls[0][1].get("If-None-Match"), '"v1"')
+        self.assertEqual(again.count, 1)
+        self.assertEqual(sorted(s["id"] for s in live["sets"]), ["me06", "me10"])
+
+        # offline: the saved answers, nothing asked
+        live = src.fetch_tcgdex_live(self.folder, None, self.tdx, "en", today=self.today)
+        self.assertEqual((live["requests"], len(live["sets"])), (0, 2))
+
+    def test_a_set_whose_count_changes_is_asked_again(self):
+        src.fetch_tcgdex_live(self.folder, FakeHttp(live_routes(self.listing, self.details)), self.tdx, "en",
+                              today=self.today)
+        self.listing[2]["cardCount"]["total"] = 2
+        http = FakeHttp(live_routes(self.listing, self.details, etag='"v2"'))
+        src.fetch_tcgdex_live(self.folder, http, self.tdx, "en", today=self.today)
+        self.assertEqual([u for u, _ in http.calls][1:], [f"{src.TCGDEX_API}/en/sets/me10"])
+
+    def test_merge_adds_new_sets_and_missing_cards_only(self):
+        live = src.fetch_tcgdex_live(self.folder, FakeHttp(live_routes(self.listing, self.details)), self.tdx, "en",
+                                     today=self.today)
+        added = bc.merge_live(self.tdx, live)
+        self.assertEqual({a["set"]: a["cardsAdded"] for a in added}, {"me06": 1, "me10": 1})
+        delta = [c for c in self.tdx["cards"] if c["set"] == "data/Mega Evolution/Delta Reign.ts"]
+        self.assertEqual(sorted(c["localId"] for c in delta), ["001", "002"])
+        meta = self.tdx["sets"]["tcgdex-api/en/me10"]
+        self.assertEqual((meta["id"], meta["name"], meta["releaseDate"], meta["serie"]["id"], meta["asia"]),
+                         ("me10", {"en": "Newer Still"}, "2026-11-14", "me", False))
+        # running it twice adds nothing more
+        self.assertEqual([a["cardsAdded"] for a in bc.merge_live(self.tdx, live)], [0, 0])
+
+
+class LiveSetBuild(unittest.TestCase):
+    """A set that only the live API has: no Dex numbers, rarity or variants,
+    so the Pokémon comes from the name and the printings from TCGplayer."""
+
+    @classmethod
+    def setUpClass(cls):
+        tdx, tcg = fixture()
+        tcg["groups"][3].append({"groupId": 9998, "name": "ME10: Newer Still", "publishedOn": "2026-11-14T00:00:00"})
+        tcg["products"][(3, 9998)] = [
+            {"productId": 888, "name": "Pikachu", "extendedData": ext(number="005/090", rarity="Common", ctype="Lightning")},
+            {"productId": 889, "name": "Zekrom", "extendedData": ext(number="006/090", rarity="Rare", ctype="Lightning")},
+            {"productId": 890, "name": "Pikachu's Gift", "extendedData": ext(number="007/090", rarity="Uncommon",
+                                                                             ctype="Trainer")},
+        ]
+        tcg["subtypes"].update({"888": {"Normal": True, "Reverse Holofoil": True}, "889": {"Holofoil": True},
+                                "890": {"Normal": True}})
+        live = {"sets": [{"id": "me10", "name": "Newer Still", "releaseDate": "2026-11-14",
+                          "cardCount": {"official": 90, "total": 3}, "serie": {"id": "me", "name": "Mega Evolution"},
+                          "cards": [{"localId": "005", "name": "Pikachu", "image": "https://assets.tcgdex.net/en/me/me10/005"},
+                                    {"localId": "006", "name": "Zekrom"},
+                                    {"localId": "007", "name": "Pikachu's Gift"}],
+                          "_zipPath": "", "_lang": "en"}], "older": []}
+        bc.merge_live(tdx, live)
+        cls.builder = bc.Builder(tdx, tcg, {}, bc.Species(SPECIES))
+        cls.units = cls.builder.build()
+        cls.rows = bc.printing_rows(cls.units)
+
+    def test_placed_by_name_and_dex_from_the_name(self):
+        placed = self.builder.setmap["tcgdex-api/en/me10"]
+        self.assertEqual(placed["gids"], [9998])
+        pika = [u for u in self.units if u["name"] == "Pikachu" and u["lang"] == "ENG"]
+        self.assertEqual(len(pika), 1)
+        self.assertEqual(pika[0]["dex"], [25])
+        self.assertTrue(pika[0]["tcgdex"])
+        self.assertEqual({p["label"]: p["pid"] for p in pika[0]["printings"]},
+                         {"Standard": "888", "Reverse Holo": "888"})
+        self.assertGreaterEqual(self.builder.report["dexFromName"]["ENG"], 2)
+
+    def test_a_trainer_named_after_a_pokemon_is_left_out(self):
+        self.assertFalse([u for u in self.units if u["name"] == "Pikachu's Gift"])
+
+    def test_live_pictures(self):
+        pika = next(r for r in self.rows[25] if r["variant"] == "Standard")
+        self.assertEqual(pika["imageLarge"], "https://assets.tcgdex.net/en/me/me10/005/high.webp")
+        zekrom = next(r for r in self.rows[644] if r["productId"] == "889")
+        self.assertEqual(zekrom["image"], bc.CDN + "889_in_400x400.jpg")
 
 
 # ---------------------------------------------------------------- saved binder cards

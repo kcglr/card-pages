@@ -136,6 +136,44 @@ def load_previous(folder: Path | None) -> tuple[dict, dict[str, dict]]:
     return index, files
 
 
+# ---------------------------------------------------------------- TCGdex live API
+
+def merge_live(tdx: dict, live: dict) -> list[dict]:
+    """Adds the live API's newer sets (catalog_sources.fetch_tcgdex_live) to
+    the zip's: a set the zip lacks becomes a set of its own, and cards of a
+    set the zip has only in part join it. Live cards carry a name, a number
+    and whether a picture exists; no Dex number, rarity or variants, so the
+    Pokémon comes from the name and the printings from TCGplayer's subtypes.
+    The zip's own cards are never replaced. Returns what was added."""
+    added = []
+    for d in live.get("sets") or []:
+        lang = d.get("_lang") or "en"
+        asia = lang != "en"
+        path = d.get("_zipPath") or f"tcgdex-api/{lang}/{d.get('id')}"
+        if path not in tdx["sets"]:
+            serie = d.get("serie") or {}
+            tdx["sets"][path] = {
+                "id": d.get("id"), "name": {lang: d.get("name") or ""},
+                "cardCount": {"official": int((d.get("cardCount") or {}).get("official") or 0)},
+                "releaseDate": d.get("releaseDate") or "", "thirdParty": {},
+                "serie": {"id": serie.get("id") or "", "name": {lang: serie.get("name") or ""}},
+                "asia": asia, "folder": "tcgdex-api",
+            }
+        have = {c.get("localId") for c in tdx["cards"] if c["set"] == path}
+        n = 0
+        for brief in d.get("cards") or []:
+            local = str(brief.get("localId") or "")
+            if not local or local in have or not brief.get("name"):
+                continue
+            tdx["cards"].append({"name": {lang: brief["name"]}, "localId": local, "set": path, "asia": asia,
+                                 "image": str(brief.get("image") or ""), "live": True})
+            have.add(local)
+            n += 1
+        added.append({"set": d.get("id"), "name": d.get("name"), "released": d.get("releaseDate"),
+                      "cardsAdded": n, "toZipSet": bool(d.get("_zipPath"))})
+    return added
+
+
 # ---------------------------------------------------------------- products
 
 def index_products(tcg: dict, history: dict[str, set]) -> tuple[dict, dict, dict]:
@@ -330,7 +368,8 @@ class Builder:
         self.setmap = map_sets(tdx, self.products, self.groups)
         self.used: set[str] = set()
         self.units: list[dict] = []
-        self.report = {"skippedCards": Counter(), "unplacedSets": [], "unplacedGroups": [], "notes": []}
+        self.report = {"skippedCards": Counter(), "unplacedSets": [], "unplacedGroups": [], "notes": [],
+                       "dexFromName": Counter()}
         self.serie_names = {}
         for meta in tdx["sets"].values():
             if not meta.get("asia"):
@@ -349,18 +388,32 @@ class Builder:
         if str((meta.get("serie") or {}).get("id") or "").lower() == "tcgp" or "Pocket" in str(meta.get("folder")):
             self.report["skippedCards"][f"{lang} TCG Pocket (digital)"] += 1
             return None
-        if card.get("category") != "Pokemon":
+        category = card.get("category")  # live-API cards come without one
+        if category and category != "Pokemon":
             self.report["skippedCards"][f"{lang} not a Pokémon"] += 1
-            return None
-        dex = [n for n in card.get("dexId") or [] if isinstance(n, int) and n > 0]
-        dex = [n for n in dex if self.species.ensure(n, name if lang == "ENG" else "")]
-        if not dex:
-            self.report["skippedCards"][f"{lang} no Dex number"] += 1
             return None
         placed = self.setmap.get(card["set"]) or {}
         gids = placed.get("gids") or []
         local = str(card.get("localId") or "")
         nkey = cm.num_key(local)
+        dex = [n for n in card.get("dexId") or [] if isinstance(n, int) and n > 0]
+        if not dex:
+            # TCGdex adds Dex numbers to a new set some time after its cards
+            # (Delta Reign had none on 2026-11-17): the Pokémon in the name,
+            # or for Japanese names the Pokémon of TCGplayer's card at that number
+            if lang == "ENG":
+                dex = self.species.find(name)
+            else:
+                found = {tuple(self.species.find(self.products[pid]["base"]))
+                         for gid in gids for pid in self.by_number.get((gid, nkey), [])}
+                found.discard(())
+                dex = list(next(iter(found))) if len(found) == 1 else []
+            if dex:
+                self.report["dexFromName"][lang] += 1
+        dex = [n for n in dex if self.species.ensure(n, name if lang == "ENG" else "")]
+        if not dex:
+            self.report["skippedCards"][f"{lang} no Dex number" if category else f"{lang} not a Pokémon"] += 1
+            return None
         facts_list, detailed = variant_facts(card, code)
         whole_set = self.set_wide_stamps().get(card["set"]) or set()
         for f in facts_list:  # a stamp every card of the set has ("30th Anniversary") is the set, not a version
@@ -383,6 +436,9 @@ class Builder:
             loose = [p for p in loose if set(self.species.find(p["base"])) == set(dex)]
             if len({cm.fold(p["base"]) for p in loose}) == 1 and self.unique_in_set(card, dex):
                 cands = loose
+        if not category and cands and all(NOT_POKEMON.search(p["ctype"] or "") for p in cands):
+            self.report["skippedCards"][f"{lang} not a Pokémon"] += 1  # a trainer named after a Pokémon
+            return None
         plain_cands = [p for p in cands if not p["facts"]]
         main = card_pid if card_pid in self.products else ""
         if not main and len(plain_cands) == 1:
@@ -476,8 +532,9 @@ class Builder:
             "rarity": rarity, "artist": str(card.get("illustrator") or ""),
             "series": self.series_name(serie, lang), "set_id": set_id, "src": f"d:{set_id}/{local}",
             "setkeys": {f"d:{set_id}"} | ({f"g:{g}" for g in gids}),
-            "tcgdex": {"lang": code, "serie": str(serie.get("id") or ""), "set": set_id, "local": local},
-            "group": group["name"] if group else "", "printings": list(printings.values()),
+            "tcgdex": {"lang": code, "serie": str(serie.get("id") or ""), "set": set_id, "local": local,
+                       "image": card.get("image")},  # live-API cards say whether a picture exists
+            "main": main, "group": group["name"] if group else "", "printings": list(printings.values()),
         }
         self.used |= {p["pid"] for p in unit["printings"] if p["pid"]}
         return unit
@@ -641,13 +698,40 @@ class Builder:
 
 # ---------------------------------------------------------------- printings -> site cards
 
-def picture(unit: dict, pid: str) -> tuple[str, str]:
-    if pid:
-        return CDN + pid + "_400w.jpg", CDN + pid + "_in_1000x1000.jpg"
+def tcgdex_picture(unit: dict) -> str:
+    """The card's folder on TCGdex's asset server, "" when there is none.
+    Live-API cards say whether TCGdex has a picture; for zip cards it is
+    built from the series, set and number."""
     t = unit.get("tcgdex")
-    if t and t["serie"] and t["set"]:
-        base = f"{TCGDEX_ASSETS}{t['lang']}/{t['serie']}/{t['set']}/{t['local']}/"
-        return base + "low.webp", base + "high.webp"
+    if not t:
+        return ""
+    if t.get("image") is not None:
+        return t["image"].rstrip("/") + "/" if t["image"] else ""
+    if t["serie"] and t["set"] and t["local"]:
+        return f"{TCGDEX_ASSETS}{t['lang']}/{t['serie']}/{t['set']}/{t['local']}/"
+    return ""
+
+
+def picture(unit: dict, pid: str, main: str = "") -> tuple[str, str]:
+    """(list picture, large picture) of one printing, as pullfolio.app does
+    it (decided 2026-11-17, CARD-LIST-OPTIONS.md §6.4):
+
+    - English: TCGdex's picture of the card (low.webp, high.webp), else
+      TCGplayer's. A printing that is a TCGplayer product of its own, not the
+      card's main product (a stamp, a Poké Ball pattern, a jumbo), keeps
+      TCGplayer's picture, which shows it.
+    - Japanese: TCGplayer's (_in_400x400, _in_1000x1000), else TCGdex's.
+
+    Reverse holos, 1st Editions and print runs on the card's own product
+    show the plain card, with their label and the foil effect."""
+    tcgdex = tcgdex_picture(unit)
+    own_product = bool(pid and main and pid != main)
+    if unit["lang"] == "ENG" and tcgdex and not own_product:
+        return tcgdex + "low.webp", tcgdex + "high.webp"
+    if pid:
+        return CDN + pid + "_in_400x400.jpg", CDN + pid + "_in_1000x1000.jpg"
+    if tcgdex:
+        return tcgdex + "low.webp", tcgdex + "high.webp"
     return "", ""
 
 
@@ -656,8 +740,10 @@ def printing_rows(units: list[dict]) -> dict[int, list[dict]]:
     reports need (underscored)."""
     out: dict[int, list[dict]] = defaultdict(list)
     for unit in units:
+        pids = Counter(p["pid"] for p in unit["printings"] if p["pid"])
+        main = unit.get("main") or (pids.most_common(1)[0][0] if pids else "")
         for p in unit["printings"]:
-            image, large = picture(unit, p["pid"])
+            image, large = picture(unit, p["pid"], main)
             for n in unit["dex"]:
                 out[n].append({
                     "name": unit["name"], "lang": unit["lang"], "variant": p["label"],
@@ -1209,9 +1295,13 @@ def run(args) -> dict:
         if not args.tcgdex_zip:
             fetch["tcgdex"] = {k: str(v) for k, v in src.fetch_tcgdex_zip(tdx_folder, http).items()}
         fetch["tcgcsv"] = src.sync_tcgcsv(tcg_folder, http, force=args.force_sync)
-    fetch["requests"] = http.count
     log("Reading TCGdex…")
     tdx = src.parse_tcgdex_zip(zip_path, tdx_folder / "parsed.json.gz")
+    # sets newer than the zip, or missing from it: one request per new set, cached
+    live = src.fetch_tcgdex_live(src.CACHE / "tcgdex-api", None if args.offline else http, tdx, "en")
+    live_added = merge_live(tdx, live)
+    fetch["tcgdexLive"] = {"requests": live["requests"], "failed": live["failed"]}
+    fetch["requests"] = http.count
     log("Reading TCGCSV…")
     tcg = src.load_tcgcsv(tcg_folder)
     history = src.history_subtypes(Path(args.history)) if args.history else {}
@@ -1242,8 +1332,10 @@ def run(args) -> dict:
         for key, cards in cards_by_key.items()})
     lic = tdx.get("license") or ""
     (out / "THIRD_PARTY_NOTICES.txt").write_text(
-        "Card data: TCGdex cards-database, https://github.com/tcgdex/cards-database\n\n" + lic +
-        "\n\nPrices, product ids and pictures: TCGplayer, via TCGCSV (https://tcgcsv.com).\n", encoding="utf-8")
+        "Card data: TCGdex cards-database, https://github.com/tcgdex/cards-database, and TCGdex's API, "
+        "https://api.tcgdex.net\n\n" + lic +
+        "\n\nPictures: TCGdex (English first) and TCGplayer (Japanese first; English when TCGdex has none).\n"
+        "Prices and product ids: TCGplayer, via TCGCSV (https://tcgcsv.com).\n", encoding="utf-8")
     save_ids(out / "catalog-ids.json", new_walk)
     if args.save_ids:
         save_ids(Path(args.ids), new_walk)
@@ -1268,10 +1360,24 @@ def run(args) -> dict:
                       "notes": override_notes},
         "guards": checks, "chineseCarried": sum(len(v) for v in carry.values()),
         "newest": newest_sets(builder),
+        "tcgdexLive": {"added": live_added, "olderNotAdded": live["older"]},
+        "dexFromName": dict(builder.report["dexFromName"]),
+        "pictures": picture_sources(all_new),
     }
     write_reports(out, report, comparison)
     report["comparison"] = {"languages": comparison["languages"]}
     return report
+
+
+def picture_sources(cards: list[dict]) -> dict:
+    """How many printings of each language take their picture from where."""
+    out = Counter()
+    for c in cards:
+        url = c.get("image") or ""
+        where = ("TCGdex" if url.startswith(TCGDEX_ASSETS) else "TCGplayer" if url.startswith(CDN)
+                 else "none" if not url else "other")
+        out[f"{c['lang']} {where}"] += 1
+    return dict(sorted(out.items()))
 
 
 def newest_sets(builder: Builder, per_language: int = 10) -> list[dict]:

@@ -295,7 +295,7 @@ Most variant kinds survive, though:
 
 | Language | Card list | Variants | TCGplayer product | Picture |
 |---|---|---|---|---|
-| English | TCGdex (all 215 sets), plus TCGplayer products TCGdex lacks | TCGdex variants, then TCGplayer subtypes and suffixed products | TCGdex's ids, else matched by set + number + name | TCGplayer, else TCGdex |
+| English | TCGdex (all 215 sets), plus TCGplayer products TCGdex lacks | TCGdex variants, then TCGplayer subtypes and suffixed products | TCGdex's ids, else matched by set + number + name | TCGdex, else TCGplayer (§6.4) |
 | Japanese | TCGplayer category 85, plus TCGdex cards TCGplayer lacks | TCGplayer subtypes and products, then TCGdex variants | TCGplayer itself | TCGplayer, else TCGdex, else a card back |
 | Chinese | none found | | | |
 
@@ -363,21 +363,55 @@ label; with the same labels it needs no change.
 
 ### 6.4 Pictures
 
-| Order | Source | Size | Shows the variant? |
-|---|---|---|---|
-| 1 | TCGplayer, by product id | 717×1000 (`_in_1000x1000.jpg`); 400 and 200 wide for thumbnails | Only when the variant is its own product |
-| 2 | TCGdex, by card | 600×825 `high.webp`; `low.webp` for thumbnails | No |
-| 3 | A card back with the variant label | | |
+**Decided on 2026-11-17: copy pullfolio.app's approach.** The pictures
+switch together with the list, not before.
 
-- A printing that shares its product's picture (most reverse holos, 1st
-  Editions, expansion stamps) gets a label on the card and the foil effect
+| Language | First | Then | Card page / lists |
+|---|---|---|---|
+| English | TCGdex, by card | TCGplayer, by product | `high.webp` (600×825) / `low.webp`; `_in_1000x1000.jpg` / `_in_400x400.jpg` |
+| Japanese | TCGplayer, by product | TCGdex, by card | `_in_1000x1000.jpg` / `_in_400x400.jpg`; `high.webp` / `low.webp` |
+| Chinese | PokéCottage, while Chinese stays there | | |
+
+- **Addresses.** TCGdex: `https://assets.tcgdex.net/<lang>/<series>/<set>/<number>/high.webp`.
+  TCGplayer: `https://tcgplayer-cdn.tcgplayer.com/product/<productId>_in_1000x1000.jpg`.
+- **Quality.** PokéCottage's are 733×1024, TCGplayer's 660×920 and TCGdex's
+  600×825. TCGdex's are clean scans of the card itself, so they come first for
+  English. TCGplayer has the Japanese products, so it comes first there.
+- **Accepted cost.** Reverse holos, stamps and print runs that share their
+  card's picture show the plain card, with their label and the foil effect
   `card-tilt.css` already draws.
-- **Link, don't copy**, as the site plan says (§4). `search/image-fallback.js`
-  already swaps a picture that fails for TCGplayer's.
-- Today English and Japanese printings use 51,796 different pictures (29,563
-  and 22,233). With TCGplayer's they would use about 41,800, one per product
-  id (20,334 and 21,442). English loses the most, because a reverse holo is
-  a subtype there, not a product.
+- **One exception (the builder's, not in pullfolio.app's rule).** An English
+  printing that is a TCGplayer product of its own, not the card's main product,
+  keeps TCGplayer's picture, because that one shows it: Prize Pack and other
+  stamps, Poké Ball and Master Ball patterns, jumbo cards. In the dry run that
+  is 3,151 of the 4,291 English printings with a TCGplayer picture; the other
+  1,140 are cards TCGdex doesn't have.
+- **New sets from TCGdex's live API.** The GitHub zip can trail the API by
+  days when a set comes out. Each week the builder asks
+  `api.tcgdex.net/v2/en/sets` once (with its ETag), then asks once for each
+  set the zip lacks or has fewer cards of, and saves the answer. It asks
+  again only when the set's card count changes. Sets released in the last
+  180 days join the build, with TCGdex's names, numbers and pictures; older
+  odd extras (TCGdex's "Jumbo cards", "Sample") are only listed in the report.
+  Every request sends our User-Agent. The API gives no Dex numbers, rarity
+  or variants, so the Pokémon comes from the card name and the printings from
+  TCGplayer's subtypes.
+- **Dry run of 2026-11-17** (`docs/OWN-CATALOG-DRY-RUN.md`):
+  - English: 31,593 printings take TCGdex's picture and 4,291 TCGplayer's.
+  - Japanese: 27,563 take TCGplayer's and 1,339 TCGdex's (no TCGplayer product).
+  - English printings use 22,109 different pictures (29,563 today) and
+    Japanese 24,077 (22,233 today).
+- **Missing pictures.** A sample of 88 TCGdex addresses found 3 of 64
+  English ones missing (all on printings with a TCGplayer product), but 21 of
+  24 Japanese ones. TCGdex has few Japanese pictures for the old sets
+  TCGplayer doesn't sell, so most of those 1,339 Japanese printings would show
+  a card back.
+- **Before the switch:**
+  - `search/image-fallback.js` must swap a TCGdex picture that fails for the
+    printing's TCGplayer picture, then the card back;
+  - `search/collection-core.js` must keep saved pictures from both hosts, not
+    only PokéCottage's (`IMAGE_HOST`).
+- **Link, don't copy**, as the site plan says (§4).
 
 ### 6.5 What we'd lose, in numbers
 
@@ -472,8 +506,16 @@ and 100–350 ms between requests.
   new printings get new ids in the same format.
 - **Overrides (question 3): yes, hand fixes from our own checking**, in
   `search/catalog-overrides.json`, each with a reason.
+- **Pictures: copy pullfolio.app** (§6.4). English uses TCGdex's picture
+  first, then TCGplayer's. Japanese uses TCGplayer's first, then TCGdex's.
+  Chinese keeps PokéCottage's while Chinese stays there. New sets come from
+  TCGdex's live API, one request per new set, because the zip trails it.
+  Printings that share their card's picture show the plain card with their
+  label and the foil effect. The pictures switch with the list, not before.
 - **Still open:** question 1 waits until the switch. Question 4 comes with
-  the switch.
+  the switch; with this picture rule the credit would read "Card data and
+  English pictures from TCGdex. Prices and Japanese pictures from TCGplayer
+  via TCGCSV."
 
 1. **Chinese:** drop the 16,602 Chinese printings, or keep the Chinese tab
    hidden until a source is found? Finding one means looking at official

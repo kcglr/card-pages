@@ -255,6 +255,86 @@ def parse_tcgdex_zip(zip_path: Path, cache_path: Path | None = None) -> dict:
     return result
 
 
+# ---------------------------------------------------------------- TCGdex live API
+
+TCGDEX_API = "https://api.tcgdex.net/v2"
+LIVE_DAYS = 180  # sets released this recently that the zip lacks come from the live API
+
+
+def _safe_name(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]", "_", str(text or "")) or "_"
+
+
+def fetch_tcgdex_live(folder: Path, http: "Http | None", tdx: dict, lang: str = "en",
+                      today=None, days: int = LIVE_DAYS) -> dict:
+    """Sets on TCGdex's live API that the zip lacks, or has fewer cards of.
+    The zip can trail the API by days when a set comes out.
+
+    One request for the set list (with the saved ETag), then one per such
+    set, saved under `folder` and asked again only when the list shows a
+    different card count. With `http` None nothing is asked and the saved
+    answers are used. Sets released in the last `days` days are returned for
+    the build; older ones (odd extras such as TCGdex's "Jumbo cards") are only
+    listed. Returns {"sets": [set], "older": [...], "requests", "failed"}."""
+    folder = folder / lang
+    folder.mkdir(parents=True, exist_ok=True)
+    meta_path = folder / "meta.json"
+    list_path = folder / "sets.json"
+    meta = read_json(meta_path, {}) or {}
+    start = http.count if http else 0
+    listing = read_json(list_path, []) or []
+    if http:
+        headers = {"If-None-Match": meta["etag"]} if meta.get("etag") and list_path.is_file() else {}
+        status, resp_headers, body = http.get(f"{TCGDEX_API}/{lang}/sets", headers=headers, timeout=60)
+        if status == 200:
+            listing = json.loads(body.decode("utf-8"))
+            write_json(list_path, listing)
+            # the API spells it "Etag"
+            meta["etag"] = next((v for k, v in resp_headers.items() if k.lower() == "etag"), "")
+        elif status != 304:
+            raise RuntimeError(f"TCGdex API: set list answered {status}")
+        meta["checked"] = now_iso()
+        write_json(meta_path, meta, pretty=True)
+    asia = lang != "en"
+    zip_ids = {m.get("id"): path for path, m in tdx["sets"].items() if bool(m.get("asia")) == asia}
+    in_zip: dict[str, int] = {}
+    for card in tdx["cards"]:
+        in_zip[card["set"]] = in_zip.get(card["set"], 0) + 1
+    today = today or datetime.now(timezone.utc).date()
+    out = {"sets": [], "older": [], "requests": 0, "failed": []}
+    for entry in listing if isinstance(listing, list) else []:
+        sid = str(entry.get("id") or "")
+        total = int((entry.get("cardCount") or {}).get("total") or 0)
+        have = in_zip.get(zip_ids.get(sid, ""), 0)
+        if not sid or (sid in zip_ids and total <= have):
+            continue
+        path = folder / "sets" / f"{_safe_name(sid)}.json"
+        saved = read_json(path)
+        if http and not (isinstance(saved, dict) and saved.get("_listedTotal") == total):
+            status, _h, body = http.get(f"{TCGDEX_API}/{lang}/sets/{urllib.parse.quote(sid, safe='')}", timeout=60)
+            if status != 200:
+                out["failed"].append(sid)
+                continue
+            saved = json.loads(body.decode("utf-8"))
+            saved["_listedTotal"] = total
+            write_json(path, saved)
+        if not isinstance(saved, dict):
+            continue
+        released = str(saved.get("releaseDate") or "")[:10]
+        try:
+            age = (today - datetime.strptime(released, "%Y-%m-%d").date()).days
+        except ValueError:
+            age = None
+        info = {"id": sid, "name": saved.get("name") or "", "released": released,
+                "cards": len(saved.get("cards") or []), "inZip": have, "zipPath": zip_ids.get(sid, "")}
+        if age is not None and age <= days:
+            out["sets"].append({**saved, "_zipPath": zip_ids.get(sid, ""), "_lang": lang})
+        else:
+            out["older"].append(info)
+    out["requests"] = (http.count - start) if http else 0
+    return out
+
+
 # ---------------------------------------------------------------- TCGCSV
 
 def _meta_path(folder: Path) -> Path:
