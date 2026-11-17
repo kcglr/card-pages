@@ -26,13 +26,23 @@ jobs:
           # The same two as PROJECT in search/account.js (tests/test_keepalive.py checks).
           SUPABASE_URL: https://jdorbiqrfeuoeaekowkw.supabase.co
           SUPABASE_KEY: sb_publishable_IPFw2Z0p5lKxbxjncdiPeQ_uoI4gLSG
+        # 200 "pong": awake. 404: the database answered but has no ping() yet
+        # (schema.sql not run since ping() was added), which is only a
+        # warning; the request still reached the project. Anything else three
+        # times over (paused, down, no network) fails the run, so GitHub
+        # emails the owner.
         run: |
           for try in 1 2 3; do
-            answer=$(curl -sS --max-time 30 -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
-              -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}' || true)
-            if [ "$answer" = '"pong"' ]; then echo "Supabase answered: pong"; exit 0; fi
-            echo "Try $try: $answer"
+            status=$(curl -sS --max-time 30 -o answer.txt -w "%{http_code}" -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
+              -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}' || echo 000)
+            answer=$(head -c 300 answer.txt 2>/dev/null || true)
+            if [ "$status" = 200 ] && [ "$answer" = '"pong"' ]; then echo "Supabase answered: pong"; exit 0; fi
+            if [ "$status" = 404 ]; then
+              echo "::warning::Supabase is up, but ping() isn't in the database yet: run supabase/schema.sql in the SQL Editor. ($answer)"
+              exit 0
+            fi
+            echo "Try $try: HTTP $status $answer"
             sleep 20
           done
-          echo "::error::Supabase didn't answer ping(). Is the project paused, or schema.sql not run yet?"
+          echo "::error::Supabase didn't answer ping(). Is the project paused?"
           exit 1

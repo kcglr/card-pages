@@ -303,9 +303,11 @@ What it doesn't do:
 only the publishable key, the same one that is in the page. No secret is
 stored in GitHub, and none may be: the secret key skips every row rule.
 
-The Action fails, and GitHub emails you, until `schema.sql` (with `ping()`)
-has been run. It also fails if the project is already paused. Restore it in
-the dashboard, and the next day's run passes again.
+Until `schema.sql` (with `ping()`) has been run, the Action only warns: the
+project answers "no such function", which still shows it's up. It fails,
+and GitHub emails you, when the project doesn't answer at all, for example
+because it's already paused. Restore it in the dashboard, and the next day's
+run passes again.
 
 There's no automatic backup of the database here. A backup job would need
 the secret key in GitHub. Instead, every device keeps its own copy of the
