@@ -114,6 +114,8 @@ Most of the sync is already built for r12, and it carries over:
 
 ### 2.4 Signing in
 
+- **Only to save.** Searching and flipping through binders never asks for an
+  account. The sign-in button appears where saving starts (My binder).
 - **Google** first: most people have an account, and it's free.
 - **Email link:** you type your email and click the link it sends.
   - This needs our own email sender, such as Resend or Brevo, on a free plan.
@@ -366,6 +368,20 @@ history is finished first.
 | 6 | Borrowed data | Ask PokéCottage, replace it | **Ask first**; build our own prices from TCGCSV either way |
 | 7 | KVKK before public sign-ups | Lawyer, do it ourselves | **A lawyer's look** at the transfer abroad and the privacy notice |
 | 8 | Who it's for first | Friends by invitation, everyone | **Friends first**, then everyone |
+
+**Decided on 2026-11-17:**
+
+- **#1 and #2:** Supabase, with Google sign-in.
+- **Signing in is optional.** It's only needed to save a binder. Anyone can
+  look up a Pokémon and flip through its binder without an account.
+- **"Delete my data" stops every device**, not just the one it's pressed on.
+  The other devices must not upload their copy again
+  (supabase/README.md, "Still to build").
+- **#4:** still open. Bindr was checked and ruled out (docs/NAME-OPTIONS.md);
+  Kartoda is the top pick.
+- **#6:** build our own card list (docs/CARD-LIST-OPTIONS.md) so nothing
+  depends on PokéCottage in the end. Until the missing cards are sorted, the
+  site keeps using PokéCottage. No contact with PokéCottage for now.
 
 ## 10. Files this will touch
 

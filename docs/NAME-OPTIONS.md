@@ -1,0 +1,201 @@
+# New name for the site: options
+
+**Checked on 17 November 2026.** Domains and trademarks change every day, so check your favourite again on the day you buy it.
+
+The site needs a new name because a paid binder app has been using "Pullfolio" (pullfolio.app) since October 2026. This page lists the names worth considering, what was checked, and what was ruled out.
+
+> This is a first screening, not legal advice. Before you spend money on a trademark filing, ask a trademark attorney (in Turkey, a *marka vekili*) to run a full search.
+
+---
+
+## Short version
+
+| Rank | Name | Say it | .com | .app | Biggest worry |
+|---|---|---|---|---|---|
+| 1 | **Kartoda** | KAR-toh-dah | Free | Probably free | Almost none. A few look-alike marks (KARTOA in the UK, KartOnda in Italy) |
+| 2 | **Kartoli** | kar-TOH-lee | Free | Probably free | Sound-alikes: CARTOLI (US shop) and Kartolino (German card games) |
+| 3 | **Foilpix** | FOYL-pix | Free | Probably free | "Foil" is not a Turkish word; other card brands also use "foil" |
+| 4 | **Binderden** | BIN-der-den | Free | Probably free | Many apps already start with "Binder", so the name is weak legally |
+| 5 | **Kartyuva** | kart-YOO-vah | Free | Probably free | English speakers will need to learn the spelling |
+
+**Recommendation: Kartoda.** It is short and made up, which makes it the easiest to protect as a trademark. In Turkish it reads as *kart* + *oda* ("card room"), and it is easy to say in English. Every database checked came back clean.
+
+---
+
+## How each name was checked
+
+- **.com**: looked up in the official .com registry (Verisign). "Free" means nobody had registered it on 17 Nov 2026.
+- **.app**: looked up through Google's public DNS. "Probably free" means the name has no nameservers. That is a strong hint, but only a registrar can confirm it at checkout.
+- **.io and .cards**: same DNS check, for the shortlisted names only.
+- **Clashes**: web search, plus App Store and Google Play searches, for products, apps or companies with the same or a similar name. The search paid most attention to cards, collectibles and games.
+- **GitHub**: whether `github.com/<name>` is still free.
+- **Turkish**: whether the name means anything odd or rude in Turkish, and whether a Turkish speaker can read it aloud correctly.
+- **Trademarks**: USPTO (USA), EUIPO (EU), WIPO Global Brand Database (worldwide, "similar spelling" search), TMview (EU plus about 70 offices, including Türkiye and the USA) and TÜRKPATENT (Türkiye). No sign-in was used anywhere. More detail is in the section on trademark searches below.
+
+---
+
+## Top 5
+
+### 1. Kartoda
+
+| Check | Result |
+|---|---|
+| .com | **Free** (kartoda.com not registered) |
+| .app | **Probably free** (no nameservers) |
+| .io / .cards | Probably free / probably free |
+| Clashes found | None. No website, app, App Store or Google Play listing uses this name. |
+| GitHub | **Free** (github.com/kartoda) |
+| Trademark | **No identical mark** in USPTO, EUIPO, TÜRKPATENT, TMview or WIPO. Closest look-alikes in WIPO: **KARTOA** (UK, registered 2022, class 42 software services), **KartOnda** (Italy, class 28 games and toys), KARTADA (Philippines, lapsed). |
+| Turkish | *kart* = card, *oda* = room, so "card room". Nothing rude. It is also close to *kartotek* (card index). |
+| Notes | Spanish and Portuguese speakers may think of *kartódromo* (a go-kart track). English speakers may picture go-karts for a moment. In the US, **KARTIVN** is a registered card-collection tracker. It shares only the "Kart" start, but it shows that "kart" is common in this field, so the "-oda" ending is what makes the name yours. |
+
+**Why it's first:** it is a made-up word, which gives the strongest trademark position of all the options. It means something friendly in Turkish and is neutral in English. It has 7 letters, is spelled the way it sounds in both languages, and every domain and handle checked is free.
+
+### 2. Kartoli
+
+| Check | Result |
+|---|---|
+| .com | **Free** |
+| .app | **Probably free** |
+| .io / .cards | Probably free / probably free |
+| Clashes found | No product or app. Kartoli is a village in India, and Georgian *Kartuli* ("Georgian") sounds alike. Cartooli is a Georgian brand-promotion site. |
+| GitHub | **Free** |
+| Trademark | **No identical mark** anywhere checked. Sound-alikes: **CARTOLI** (USA, registered Dec 2025, class 35, online shop for test equipment, Cartoli LLC). **Kartolino** (Germany, registered 2024, classes 16, 28 and 41: printed cards, games and education, Circon Verlag). Also KARTOLINO ART (Moldova), K KARTOLINE (France) and Kartols (EU/UK, tools). |
+| Turkish | No meaning, nothing rude, easy to say. |
+| Notes | It sounds like Italian *cartoline* ("postcards"), which fits well. In Russian and German it is a little close to the word for potato (*kartofel*, *Kartoffel*). |
+
+**Why:** it has the same strengths as Kartoda, but there are more similar-sounding marks nearby. Kartolino covers card games in Germany, so it is the one to watch if you ever file a trademark in the EU.
+
+### 3. Foilpix
+
+| Check | Result |
+|---|---|
+| .com | **Free** |
+| .app | **Probably free** |
+| .io / .cards | Probably free / probably free |
+| Clashes found | Nothing called Foilpix. "Foil" appears in other card-hobby brands: FOIL ARMOR (US, card storage), FOILWIRE (US, card-game articles), Foil and Fortune (US card shop). |
+| GitHub | **Free** |
+| Trademark | **No identical mark** anywhere checked. WIPO look-alikes are in unrelated trades: FoilFix (Spain, packaging), FoilMix (Germany), COOLPIX (Nikon cameras). |
+| Turkish | No meaning, nothing rude. But "foil" is not a Turkish word (Turkish uses *folyo*), so Turkish visitors may say "fo-il-piks". |
+| Notes | Collectors understand it at once: "foil" is the shiny printings, "pix" is pictures and the pixel-art look. |
+
+**Why:** it is the clearest name for English-speaking collectors and short at 7 letters. Because "foil" is an everyday hobby word, only the full combination can be protected, and it feels less natural in Turkish.
+
+### 4. Binderden (from the first list)
+
+| Check | Result |
+|---|---|
+| .com | **Free** |
+| .app | **Probably free** |
+| .io / .cards | Probably free / probably free |
+| Clashes found | Nothing called Binderden. But many card apps already start with "Binder": *Binder: Smart Cards & Tracker* (iOS), *BinderWiz*, *BinderIQ*, *binderim*, *Binderdex* (Google Play), *Binder AI* and *The Binder*. |
+| GitHub | **Free** |
+| Trademark | **No identical mark** in USPTO, EUIPO, TÜRKPATENT or TMview. WIPO's closest is BINDERZEN (Paraguay, stationery and retail). |
+| Turkish | Reads as *Binder'den*, "from Binder". A harmless, slightly playful phrase. |
+| Notes | "Binder" is the ordinary word for the product, and that makes it hard to protect. |
+
+**Why:** the meaning is easy and friendly in both languages: a den for your binders. It is ranked lower because it sits in a crowded group of "Binder…" apps and would be hard to defend.
+
+### 5. Kartyuva
+
+| Check | Result |
+|---|---|
+| .com | **Free** |
+| .app | **Probably free** |
+| .io / .cards | Probably free / probably free |
+| Clashes found | None. |
+| GitHub | **Free** |
+| Trademark | **No identical mark** anywhere checked. WIPO's closest is KARTUGA, a mobile game in a different field. |
+| Turkish | *kart* + *yuva* ("nest, home"), so "card nest". A warm meaning, nothing rude. |
+| Notes | 8 letters. English speakers won't know *yuva* and may misspell it. |
+
+**Why:** a Turkish-first option with a very clean trademark picture. It is ranked last because English visitors are most of the Pokémon TCG audience.
+
+---
+
+## Close, but not recommended
+
+These names had a free .com and a probably-free .app, but each has a real drawback:
+
+| Name | Problem |
+|---|---|
+| Sleevebit, Sleeveling, Sleevegrid, Pixsleeve, Sleevekin, Sleevetrove, Sleevebloom | "Sleeve" names are now crowded: there is a TCG app called *Sleeve*, a Pokémon tracker called *Sleevd / Sleeved* on Google Play, and *Sleevu* is already on your avoid list. In Sleevebit, *bit* means "louse" in Turkish. |
+| Chaseleaf | **LEAF** is a registered US trading-card brand (Leaf Trading, collectible trading cards), and "Leaf chase cards" is a real hobby phrase. "Chase" is also a big bank brand. github.com/chaseleaf is taken. |
+| Kartleaf | Has the same LEAF problem, and English speakers read it as "cart leaf". |
+| Pulltrove, Foiltrove, Chasetrove | "Trove" is crowded in collectibles: *Trove*, an iOS app for opening real Pokémon and sports card packs online, plus the US marks TROVEFOLIO (collection-tracking software), TRADING TROVE (trading-card shop) and TROVE (Trove Collectibles). |
+| Bindpix | Same parts as *PixBinder* (a Mac photo-album app), just reversed. |
+| Binderkin | *kin* means "grudge, hatred" in Turkish, and the "Binder…" field is crowded. |
+| Binderwick | "w" is not in the Turkish alphabet, and the "Binder…" field is crowded. |
+| Kartamo | Some Turkish readers may split it as *kart-am-o*, and *am* is a rude word in Turkish. |
+
+---
+
+## Rejected names
+
+### Bindr (asked about later on 17 Nov)
+
+**Taken, and used in the card hobby already.**
+
+| Check | Result |
+|---|---|
+| bindr.app | Registered. Its nameservers are at Cloudflare and refuse queries, so it is parked, not free. |
+| bindr.com | Registered. |
+| bindr.cards | A live site: "Bindr.Cards", trading card and memorabilia discovery. |
+| bindr.io | "bindr: the iPhone app for card show dealers" (waitlist). |
+| bindr.co | Bindr, an LGBTQ+ dating app. |
+| GitHub | github.com/bindr is taken. |
+| Near names | *CardBindr: TCG Card Scanner* (iOS), *Bindra: TCG Collection Tracker* (Google Play), and a Pokémon app called simply *Binder*. |
+
+It is also "binder" without the e, which makes it a weak trademark for a binder site. Short names in the same style were taken too: kartr, foilr and sleevr (.com and .app), and slotr (.com).
+
+### From the first list (17 Nov)
+
+| Name | Reason |
+|---|---|
+| Pixbinder | A Mac photo-album app is called PixBinder. |
+| Chasepocket | Contains "Pocket", which is on your avoid list (Pokémon TCG Pocket, Pocket Binder). |
+| Binderkin, Sleevegrid | Domains are free, but see "Close, but not recommended" above. |
+| Binderden | Kept: it is number 4 in the top 5. |
+
+### .com already registered (98 names)
+
+Each of these was checked, and someone already owns the .com. **Bold** names had also been registered as .app (the .app has nameservers).
+
+albumix, bindalo, bindaro, bindbit, binderama, binderbay, binderbit, **binderbloom**, **binderling**, binderoo, bindix, bindlet, **bindora**, **binkle**, bitbinder, **bitleaf**, bitsleeve, chasebit, chasegrid, foilbloom, foilgrid, foilkart, foilkin, foilora, glintpage, **gridkin**, gridlet, **gridora**, **kartelia**, **kartelo**, kartevi, **kartigo**, kartilo, **kartino**, **kartiva**, **kartix**, kartkeep, kartling, kartnest, kartorama, **kartova**, kartpix, kartrove, kartuna, leafgrid, leafpix, **mintelo**, mintrove, mintsleeve, ninegrid, **nineslot**, pagekin, **pageling**, pagezip, **pixalo**, pixbind, **pixeli**, pixgrid, pixkart, pixkin, pixleaf, **pixnest**, pixpull, pixstash, **pixtrove**, **printgrid**, printhunt, printkin, printling, printlings, printova, printtrove, pulbin, pullara, pullbit, pullbloom, **pullery**, pullgrid, pullnest, pullnook, pullorama, pullpage, pullpix, **pullu**, ringleaf, **setkin**, setling, sleevery, **sleevio**, sleevix, sleevora, spineleaf, **variantly**, zipbinder, zipkart, zipleaf, **zipling**, zipsleeve.
+
+Short English blends are almost all taken. Of 116 new names checked, only 18 had a free .com. That is why the top of this list is made-up words.
+
+---
+
+## Trademark searches: what was and wasn't possible
+
+All five top names were searched as plain words. No logos were checked, and nothing needed a sign-in.
+
+| Database | Searched? | How | Result for the top 5 |
+|---|---|---|---|
+| **USPTO** (USA) | Yes, automatically | The public search behind tmsearch.uspto.gov: exact name, the name split in two, and "Cart-" spellings | No identical marks. Sound-alikes: CARTOLI (Kartoli) and KARTIVN ("Kart-" prefix) |
+| **EUIPO eSearch** (EU) | Yes, in a browser | Basic search for each name | 0 EU trade marks for all five |
+| **WIPO Global Brand Database** | Yes, in a browser | "Similar spelling" (fuzzy) search | No identical marks. Look-alikes are listed in each table above |
+| **TMview** (EU + about 70 offices, incl. Türkiye and USA) | Yes, in a browser | "Contains" search | 0 for Kartoda, Foilpix, Binderden and Kartyuva. Kartoli found Kartolino and others (listed above) |
+| **TÜRKPATENT** (Türkiye) | Yes, in a browser | *Marka Araştırma*, *içinde geçen* (contains), all classes. A test search for "trendyol" returned results, so the search works | "Sonuç bulunamadı" (no results) for all five, and also for "kart oda" |
+
+**Limits:** applications filed in the last few weeks may not appear yet. "Similar meaning" or translation conflicts were not checked. Only word marks were checked, not logos.
+
+### Re-run the searches yourself
+
+Swap `kartoda` for any other name.
+
+- **TÜRKPATENT**: open https://www.turkpatent.gov.tr/arastirma-yap?form=trademark, type the name in *Marka Adı*, keep *içinde geçen* selected, and click *Sorgula*.
+- **EUIPO**: https://euipo.europa.eu/eSearch/#basic/1+1+1+1/100+100+100+100/kartoda
+- **TMview**: https://www.tmdn.org/tmview/#/tmview/results?page=1&criteria=C&pageSize=30&basicSearch=kartoda
+- **WIPO**: https://branddb.wipo.int/en/similarname/results?sort=score%20desc&start=0&rows=30&asStructure=%7B%22_id%22:%22a1%22,%22boolean%22:%22AND%22,%22bricks%22:%5B%7B%22_id%22:%22a2%22,%22key%22:%22brandName%22,%22value%22:%22kartoda%22,%22strategy%22:%22Fuzzy%22%7D%5D%7D
+- **USPTO**: open https://tmsearch.uspto.gov, type the name in the search box and press Search. The "Live" filter hides dead marks.
+
+---
+
+## If you pick one
+
+1. Check the .com and .app again at a registrar on the day you decide, then buy them yourself. Taking the .io or .cards too is optional.
+2. Claim the GitHub organisation name and the social-media handles on the same day.
+3. If you plan accounts and a public launch, think about a TÜRKPATENT filing. The usual classes for a site like this are **9** (apps), **41** (information about games and collectibles) and **42** (online software). An attorney can extend it abroad later through WIPO.
+4. Keep the new name and look clearly your own: no Pokémon logo, slogan or art, and nothing that looks like pullfolio.app.
