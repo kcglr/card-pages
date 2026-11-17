@@ -26,10 +26,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
 import prices  # noqa: E402
 
-USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-)
+USER_AGENT = prices.USER_AGENT  # "Pullfolio-catalog/1.0 (+site link)", not a browser
 DATA_URL = "https://pokecottagecdn.com/mastersets/data/{key}.json"
 POKEAPI_LIST = "https://pokeapi.co/api/v2/pokemon-species?limit=2000"
 CATALOG_URL = "https://pokecottage.com/pokemon-master-sets?format=json"

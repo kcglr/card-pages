@@ -23,10 +23,9 @@ from zoneinfo import ZoneInfo
 
 HERE = Path(__file__).resolve().parent
 CACHE_ROOT = HERE / "cache"
-USER_AGENT = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-)
+# Say who we are, as TCGCSV's guidelines ask, instead of passing for a browser.
+# search/build_index.py sends the same one.
+USER_AGENT = "Pullfolio-catalog/1.0 (+https://kcglr.github.io/card-pages)"
 ISTANBUL = ZoneInfo("Europe/Istanbul")
 
 POKECOTTAGE_PRICES = "https://pokecottage-prices.hello-cfb.workers.dev/prices"
@@ -73,7 +72,6 @@ def _http_get(url: str, timeout: int = 30, retries: int = 4) -> bytes:
         headers={
             "User-Agent": USER_AGENT,
             "Accept": "application/json,text/plain,*/*",
-            "Referer": "https://pokecottage.com/",
         },
     )
     last: Exception | None = None
