@@ -1,0 +1,13 @@
+{
+  "_about": [
+    "Hand fixes for search/build_catalog.py, applied after the ids are given.",
+    "Only from our own checking (a card in hand, a TCGplayer or TCGdex page); never copied from PokéCottage.",
+    "Every entry needs \"why\": entries without one are refused and listed in build-report.json.",
+    "remove: {\"id\": \"134-base2-12-firstEdition\", \"why\": \"...\"}",
+    "change: {\"id\": \"...\", \"fields\": {\"variant\": \"...\", \"productId\": \"...\"}, \"why\": \"...\"} (any site field except id)",
+    "add: {\"species\": \"134-vaporeon\", \"id\": \"134-xy1-1-normal\", \"name\": \"...\", \"lang\": \"ENG\", \"variant\": \"...\", \"rarity\": \"...\", \"setName\": \"...\", \"cardNumber\": \"...\", \"released\": \"YYYY-MM-DD\", \"image\": \"\", \"imageLarge\": \"\", \"productId\": \"\", \"tcgUrl\": \"\", \"artist\": \"\", \"series\": \"\", \"why\": \"...\"}"
+  ],
+  "remove": [],
+  "change": [],
+  "add": []
+}

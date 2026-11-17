@@ -467,8 +467,13 @@ and 100–350 ms between requests.
 
   Phase 7 is done only when a set released after the switch shows up with no
   hand work, or appears in that report.
-- **Still open:** questions 2 (ids) and 3 (hand-made overrides) below.
-  Question 1 waits until the switch. Question 4 comes with the switch.
+- **Ids (question 2): keep today's ids through the crosswalk.**
+  `search/catalog-ids.json` gives each new printing the old id it replaces;
+  new printings get new ids in the same format.
+- **Overrides (question 3): yes, hand fixes from our own checking**, in
+  `search/catalog-overrides.json`, each with a reason.
+- **Still open:** question 1 waits until the switch. Question 4 comes with
+  the switch.
 
 1. **Chinese:** drop the 16,602 Chinese printings, or keep the Chinese tab
    hidden until a source is found? Finding one means looking at official
