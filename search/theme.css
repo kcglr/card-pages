@@ -1566,6 +1566,132 @@ body.is-mine .mine-count { background: #fbf7ef; }
 .collect-tick { width: 11px; height: 9.5px; image-rendering: pixelated; }
 .chip.collect-chip.is-on { background: var(--sticker); color: #1f1a16; border-color: #1f1a16; }
 .toolbar .chip:focus-visible { outline: 3px solid var(--sticker); outline-offset: 2px; }
+
+/* Phones (app.js, the Filters sheet): the toolbar keeps the set field, a
+   Filters button with a count, Collect mode and the count. Sort, the Pokémon
+   and variant buttons, their shelf and the filter chips move into a sheet
+   from the bottom while it's open. Wider screens keep the toolbar as it was. */
+.filters-btn, .filters-sheet { display: none; }
+@media (max-width: 599.98px) {
+  .toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
+  .toolbar > .toolbar-row:first-child { display: contents; }
+  .toolbar .sort-wrap, .toolbar .picker-btn, .toolbar .chips .chip:not([data-filter="collect"]) { display: none; }
+  .toolbar .search-wrap { grid-column: 1; grid-row: 1; }
+  .toolbar .search-wrap input { text-overflow: ellipsis; }
+  .toolbar .count { grid-column: 2; grid-row: 2; align-self: center; justify-self: end; margin-top: 10px; }
+  .toolbar .toolbar-row.wraps { grid-column: 1; grid-row: 2; min-height: 0; }
+  .toolbar .picker { grid-column: 1 / -1; grid-row: 3; }
+  .filters-btn {
+    grid-column: 2;
+    grid-row: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 14px 0 12px;
+    border: 2px solid var(--edge);
+    border-radius: 8px;
+    background: var(--field);
+    color: var(--text);
+    font: 700 15px/1 var(--font);
+    cursor: pointer;
+  }
+  .filters-btn.is-on { border-color: #1f1a16; background: var(--sticker); color: #1f1a16; }
+  .filters-btn:focus-visible { outline: none; border-color: var(--sticker); box-shadow: 0 0 0 3px rgb(255 212 59 / .28); }
+  .filters-btn.is-on:focus-visible { border-color: #1f1a16; box-shadow: 0 0 0 3px rgb(31 26 22 / .35); }
+  .filters-icon { flex: none; }
+  .filters-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 21px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: #1f1a16;
+    color: #fbf7ef;
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .filters-badge[hidden] { display: none; }
+
+  body.has-filters { overflow: hidden; }
+  .filters-sheet { display: block; position: fixed; inset: 0; z-index: 80; }
+  .filters-sheet[hidden] { display: none; }
+  .filters-backdrop { position: absolute; inset: 0; background: rgba(24, 16, 10, .6); opacity: 0; transition: opacity .2s ease; }
+  /* Light in both themes, like the card's file. */
+  .filters-panel {
+    --text: #1f1a16;
+    --muted: #66584b;
+    --line: #d3c4aa;
+    --edge: #1f1a16;
+    --field: #fffdf8;
+    --chip: #e8dec9;
+    --paper: #fbf7ef;
+    --ink-btn: #1f1a16;
+    --on-ink: #fbf7ef;
+    --soft: #8a7a69;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 88vh;
+    max-height: 88dvh;
+    border: 2px solid #1f1a16;
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+    background: #fbf7ef;
+    color: #1f1a16;
+    font-family: var(--font);
+    transform: translateY(100%);
+    transition: transform .22s cubic-bezier(.2, .8, .25, 1);
+  }
+  .filters-sheet.is-open .filters-backdrop { opacity: 1; }
+  .filters-sheet.is-open .filters-panel { transform: none; }
+  .filters-panel:focus { outline: none; }
+  .filters-head { position: relative; display: flex; align-items: center; gap: 8px; padding: 20px 8px 10px 18px; border-bottom: 2px dashed #d3c4aa; }
+  .filters-handle { position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 999px; background: #d3c4aa; }
+  .filters-title { flex: 1; margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+  .filters-x { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: #66584b; font: 700 26px/1 var(--font); cursor: pointer; }
+  .filters-x:hover, .filters-x:focus-visible { color: #c8302a; background: #fff1a6; outline: none; }
+  .filters-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 18px 20px; }
+  .filters-group + .filters-group { margin-top: 20px; }
+  .filters-label { margin: 0 0 8px; color: #66584b; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .filters-panel .sort-wrap { display: block; }
+  .filters-panel .sort-wrap select { width: 100%; max-width: none; height: 44px; font-size: 16px; }
+  .filters-pickers { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+  .filters-pickers:empty { display: none; }
+  .filters-panel .picker-btn { width: 100%; max-width: none; height: 44px; justify-content: space-between; }
+  .filters-panel .picker.is-open { margin-top: 10px; }
+  .filters-panel .picker-list { grid-template-columns: 1fr 1fr; max-height: 34vh; }
+  .filters-panel .is-sets.picker-list { grid-template-columns: 1fr; }
+  .filters-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filters-chips:empty { display: none; }
+  .filters-pickers:not(:empty) ~ .filters-chips { margin-top: 12px; }
+  .filters-panel .chip { min-height: 40px; }
+  .filters-panel .chip:focus-visible { outline: 3px solid #1f1a16; outline-offset: 2px; }
+  .filters-foot { padding: 12px 22px calc(16px + env(safe-area-inset-bottom)) 18px; border-top: 2px solid #1f1a16; background: #f4ecdc; }
+  .filters-show {
+    width: 100%;
+    min-height: 50px;
+    padding: 0 16px;
+    border: 2px solid #1f1a16;
+    border-radius: 14px;
+    background: var(--sticker);
+    color: #1f1a16;
+    font: 800 17px/1.1 var(--font);
+    box-shadow: 4px 4px 0 #1f1a16;
+    cursor: pointer;
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .filters-show:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0 #1f1a16; }
+  .filters-show:focus-visible { outline: 3px solid #1f1a16; outline-offset: 3px; }
+}
+@media (max-width: 599.98px) and (prefers-reduced-motion: reduce) {
+  .filters-backdrop, .filters-panel, .filters-show { transition: none; }
+}
 .is-collecting .pocket[aria-pressed="false"] .pk-card { filter: grayscale(1) brightness(.6); }
 .is-collecting .pocket[aria-pressed="false"]:hover .pk-card,
 .is-collecting .pocket[aria-pressed="false"]:focus-visible .pk-card { filter: grayscale(.35) brightness(.85); }
