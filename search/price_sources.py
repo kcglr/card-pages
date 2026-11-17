@@ -19,7 +19,9 @@ it reads only the static files.
 
 Today's only source is TCGCSV's daily archive (tcgcsv.com): one download a
 day from a scheduled job, saved in the cache so a re-run downloads nothing.
-TCGCSV asks not to be called from user-facing apps; nothing here is.
+TCGCSV asks not to be called from user-facing apps; nothing here is. If a
+download fails, or TCGCSV answers 429 (too many requests), it stops asking
+and uses the newest saved day instead.
 """
 from __future__ import annotations
 
@@ -109,9 +111,25 @@ def read_tcgcsv(root: Path) -> dict[str, dict[str, list]]:
     return out
 
 
-def tcgcsv(today: date, cache: Path, fetch=None, unpack=None, days_back: int = DAYS_BACK) -> tuple[date, dict]:
+def newest_saved(cache: Path, today: date, days_back: int = DAYS_BACK) -> tuple[date, dict] | None:
+    for back in range(days_back + 1):
+        d = today - timedelta(days=back)
+        saved = load_day(cache, d)
+        if saved is not None:
+            return d, saved["prices"]
+    return None
+
+
+def tcgcsv(today: date, cache: Path, saved_ok: bool = False, fetch=None, unpack=None,
+           days_back: int = DAYS_BACK) -> tuple[date, dict]:
     """The newest day with Pokémon prices, from `today` back `days_back`
-    days: saved, else downloaded. Raises SystemExit when there's none."""
+    days: saved, else downloaded. With `saved_ok` (the weekly catalog job,
+    after the daily one), any saved day in that range is used without asking.
+    A failed download stops the asking. Raises SystemExit when there's none."""
+    if saved_ok:
+        found = newest_saved(cache, today, days_back)
+        if found:
+            return found
     fetch = fetch or bh.download
     unpack = unpack or bh.extract
     for back in range(days_back + 1):
@@ -121,7 +139,15 @@ def tcgcsv(today: date, cache: Path, fetch=None, unpack=None, days_back: int = D
             return d, saved["prices"]
         with tempfile.TemporaryDirectory(prefix="tcgcsv-") as tmp:
             archive = Path(tmp) / "prices.7z"
-            if not fetch(bh.ARCHIVE_URL.format(day=d.isoformat()), archive):
+            try:
+                ok = fetch(bh.ARCHIVE_URL.format(day=d.isoformat()), archive)
+            except RuntimeError as exc:  # bh.RateLimited included
+                log(f"{d}: {exc}; not asking again")
+                found = newest_saved(cache, d - timedelta(days=1), days_back - back - 1) if back < days_back else None
+                if found:
+                    return found
+                raise SystemExit(f"no saved prices to fall back on after: {exc}") from exc
+            if not ok:
                 log(f"{d}: no archive yet")
                 continue
             out = Path(tmp) / "x"
@@ -137,5 +163,6 @@ def tcgcsv(today: date, cache: Path, fetch=None, unpack=None, days_back: int = D
     raise SystemExit(f"no TCGCSV price archive from {today - timedelta(days=days_back)} to {today}")
 
 
-# A source is called as source(today, cache_folder) and returns (day, prices).
+# A source is called as source(today, cache_folder, saved_ok) and returns
+# (day, prices).
 SOURCES = {"tcgcsv": tcgcsv}

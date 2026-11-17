@@ -282,13 +282,35 @@ the site's own `reconcile()` (`search/check_catalog_binder.py`):
 - **Unused pictures removed:** `pokeball.svg`, `pokemon-hero.webp`,
   `pullfolio-logo.webp` and `pullfolio-mark.svg`, as on the live site.
 
-## Before it goes live (needs your OK)
+## Going live (approved 2026-11-17)
 
-1. Commit these changes, then push the source repo. Pushing matters: the
-   weekly Action runs from it every Monday.
-2. Run "Daily prices" by hand once, so `prices/` exists in the site.
-3. Run "Weekly catalog refresh" by hand, first as a dry run and then with
+1. Done: the source pushed (db26d84).
+2. Done: "Daily prices" ran by hand and put `prices/` in the site (f186fa8).
+3. "Weekly catalog refresh" by hand, first as a dry run and then with
    `allow_shrink`.
+   - **First dry run (2026-11-17, run 44103816723): 64,142 printings**:
+     English 35,834, Japanese 28,308. That's 594 Japanese printings short.
+     - **Why:** the builder learns some TCGplayer subtypes ("1st Edition"
+       on 2007–2016 Japanese sets) from the weekly price history. GitHub's
+       runner had no saved history, so it never saw them. A local build with
+       no history gives exactly the same 64,142.
+     - **Rate limits:** the history step then tried to download all 145
+       weekly archives, and TCGCSV answered 429 (too many requests) after
+       about 67. The price step hit the same 429. PriceCharting answered 429
+       for 30 of 268 sets.
+   - **Fixed:**
+     - the builder also reads subtypes from the site's own `history/` files;
+     - `build_history.py --base site/history` adds only the weeks after the
+       published history, at most 3 archives a run, 5 seconds apart;
+     - the catalog job reuses the daily job's saved prices (`--saved-ok`);
+     - any 429 stops the asking, with no retry loop, and what's built is
+       kept. TCGCSV's catalog sync waits as asked (Retry-After, else 30 s);
+     - PriceCharting goes one request at a time, a second apart, and a set
+       it couldn't read keeps the links it had.
+   - **Before the next dry run,** the site's `history/` is replaced with the
+     history built here for the new list (145 weeks, 57,079 series). With
+     it, a build with no cache gives the report's 64,786 exactly. With
+     today's `history/`, built for the old list, it would give 64,753.
 4. Release the app through `cache/pages-repo`, with these files:
    - `app.js`, `i18n.js`, `index.html`;
    - `image-fallback.js`, `price-fallback.js`, `collection-core.js`;

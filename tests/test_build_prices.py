@@ -84,23 +84,48 @@ class LatestDay(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             cache = Path(tmp)
-            day, prices = ps.tcgcsv(date(2026, 11, 17), cache, fetch, unpack)
+            day, prices = ps.tcgcsv(date(2026, 11, 17), cache, False, fetch, unpack)
             self.assertEqual((day, prices), (date(2026, 11, 16), {"444": {"Normal": [150, None]}}))
             self.assertEqual(asked, [ps.bh.ARCHIVE_URL.format(day="2026-11-17"), ps.bh.ARCHIVE_URL.format(day="2026-11-16")])
             # a re-run asks for today's again, then finds the 16th saved
             asked.clear()
-            self.assertEqual(ps.tcgcsv(date(2026, 11, 17), cache, fetch, unpack)[0], date(2026, 11, 16))
+            self.assertEqual(ps.tcgcsv(date(2026, 11, 17), cache, False, fetch, unpack)[0], date(2026, 11, 16))
             self.assertEqual(asked, [ps.bh.ARCHIVE_URL.format(day="2026-11-17")])
 
     def test_no_archive_at_all_stops(self):
         with tempfile.TemporaryDirectory() as tmp, self.assertRaises(SystemExit):
-            ps.tcgcsv(date(2026, 11, 17), Path(tmp), lambda url, path: False, None)
+            ps.tcgcsv(date(2026, 11, 17), Path(tmp), False, lambda url, path: False, None)
+
+    def test_saved_ok_asks_nothing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            ps.save_day(cache, date(2026, 11, 16), {"444": {"Normal": [150, None]}})
+
+            def fetch(url, path):
+                raise AssertionError("no download with a saved day")
+
+            self.assertEqual(ps.tcgcsv(date(2026, 11, 17), cache, True, fetch)[0], date(2026, 11, 16))
+
+    def test_a_429_stops_asking_and_uses_the_saved_day(self):
+        asked = []
+
+        def fetch(url, path):
+            asked.append(url)
+            raise ps.bh.RateLimited(url + ": 429 Too Many Requests")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            ps.save_day(cache, date(2026, 11, 15), {"444": {"Normal": [150, None]}})
+            self.assertEqual(ps.tcgcsv(date(2026, 11, 17), cache, False, fetch)[0], date(2026, 11, 15))
+            self.assertEqual(len(asked), 1, "one 429 and no more requests")
+            with self.assertRaises(SystemExit):
+                ps.tcgcsv(date(2026, 11, 17), Path(tmp) / "empty", False, fetch)
 
 
 class Sources(unittest.TestCase):
     def test_build_prices_uses_any_listed_source(self):
         # A new feed is one function in price_sources.SOURCES; the files don't change.
-        def other(today, cache):
+        def other(today, cache, saved_ok):
             return date(2026, 11, 16), {"45123": {"Holofoil": [100, None]}}
 
         with tempfile.TemporaryDirectory() as tmp:

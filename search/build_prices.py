@@ -16,7 +16,8 @@ small git diff.
 
 The source's latest day is saved in cache/<source>-prices/<day>.json.gz, so a
 re-run on the same day downloads nothing. If today's prices aren't out yet,
-the day before is used (up to three days back).
+the day before is used (up to three days back). --saved-ok uses a saved day
+without asking at all: the weekly catalog job reuses the daily job's.
 
     python search/build_prices.py                  # every Pokémon
     python search/build_prices.py --only 134-vaporeon
@@ -72,11 +73,12 @@ def main(argv=None) -> None:
     parser.add_argument("--source", default="tcgcsv", choices=sorted(ps.SOURCES))
     parser.add_argument("--cache", default="", help="default: cache/<source>-prices")
     parser.add_argument("--day", default="", help="newest day to try (default: today, UTC)")
+    parser.add_argument("--saved-ok", action="store_true", help="use a saved day (up to three back) without downloading")
     parser.add_argument("--only", nargs="*", help="species keys to write")
     args = parser.parse_args(argv)
     today = date.fromisoformat(args.day) if args.day else datetime.now(timezone.utc).date()
     cache = Path(args.cache) if args.cache else ROOT / "cache" / f"{args.source}-prices"
-    day, prices = ps.SOURCES[args.source](today, cache)
+    day, prices = ps.SOURCES[args.source](today, cache, args.saved_ok)
     report = build(Path(args.data), Path(args.out), day, prices, args.only)
     log(json.dumps({"source": args.source, **report}))
 

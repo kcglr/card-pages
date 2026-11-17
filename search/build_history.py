@@ -23,9 +23,16 @@ Each Monday's prices are kept in cache/tcgcsv-history/<date>.json.gz, so a
 re-run downloads only the new weeks. If a Monday's archive is missing, the
 day before stands in (up to three days back).
 
+The weekly Action starts from the history already on the site (--base
+site/history) and adds only the weeks after it, so a run with an empty cache
+downloads one archive a week, not every week since 2024. A run downloads at
+most --max-downloads weeks, --sleep seconds apart. If TCGCSV answers 429 (too
+many requests), it stops asking and writes what it has.
+
     python search/build_history.py                  # every Pokémon
     python search/build_history.py --only 134-vaporeon
     python search/build_history.py --until 2026-11-16
+    python search/build_history.py --base site/history --max-downloads 3
 
 Extracting needs the 7z command (p7zip; GitHub's Ubuntu runners have it) or
 the py7zr package.
@@ -54,6 +61,7 @@ ARCHIVE_URL = "https://tcgcsv.com/archive/tcgplayer/prices-{day}.ppmd.7z"
 CATEGORIES = ("3", "85")  # Pokémon, Pokémon Japan
 USER_AGENT = "Pullfolio-history/1.0 (+https://kcglr.github.io/card-pages)"
 STAND_IN_DAYS = 3
+MAX_DOWNLOADS = 3  # weeks a run may download; 0 means no limit
 VERSION = 1
 CACHE_VERSION = 2  # 1 kept the mid price when there was no market price
 
@@ -138,10 +146,17 @@ def extract(archive: Path, dest: Path) -> None:
         z.extractall(path=dest)
 
 
-def download(url: str, path: Path, timeout: int = 120) -> bool:
-    """False when the archive doesn't exist (404)."""
+class RateLimited(RuntimeError):
+    """TCGCSV answered 429 (too many requests): stop asking for now."""
+
+
+def download(url: str, path: Path, timeout: int = 120, sleep=time.sleep) -> bool:
+    """False when the archive doesn't exist (404). A 429 raises RateLimited
+    at once: no retries, so we never keep knocking. Other failures are tried
+    three times, 10 and 20 seconds apart."""
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    for attempt in range(4):
+    last: Exception | None = None
+    for attempt in range(3):
         try:
             with urllib.request.urlopen(req, timeout=timeout) as res, path.open("wb") as out:
                 shutil.copyfileobj(res, out)
@@ -149,10 +164,13 @@ def download(url: str, path: Path, timeout: int = 120) -> bool:
         except urllib.error.HTTPError as exc:
             if exc.code in (403, 404):
                 return False
-            last: Exception = exc
+            if exc.code == 429:
+                raise RateLimited(f"{url}: 429 Too Many Requests") from exc
+            last = exc
         except (urllib.error.URLError, TimeoutError, OSError) as exc:
             last = exc
-        time.sleep(2 * (attempt + 1))
+        if attempt < 2:
+            sleep(10 * (attempt + 1))
     raise RuntimeError(f"download failed: {url}: {last}")
 
 
@@ -210,12 +228,47 @@ def fetch_week(d: date, cache: Path, sleep: float = 0.5, fetch=None, unpack=None
     return {"day": d.isoformat(), "used": None, "prices": {}}
 
 
-def collect(weeks: list, wanted: set[str]) -> dict[str, array]:
+def load_base(folder: Path, wanted: set[str]) -> tuple[int, dict[str, array]]:
+    """The published history (history/<key>.json) as a table of the wanted
+    product ids' series, one value a week (-1 for none), and the number of
+    weeks it covers. Files from another start or step are left out."""
+    n, rows = 0, {}
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or data.get("v") != VERSION or data.get("start") != FIRST.isoformat() \
+                or data.get("step") != 7:
+            continue
+        n = max(n, int(data.get("n") or 0))
+        for key, values in (data.get("s") or {}).items():
+            if key.split("|", 1)[0] in wanted and isinstance(values, list) and len(values) > 1:
+                rows[key] = values
+    table: dict[str, array] = {}
+    for key, values in rows.items():
+        row = array("i", [-1]) * n
+        first = int(values[0])
+        for i, value in enumerate(values[1:]):
+            if value is not None and 0 <= first + i < n:
+                row[first + i] = int(value)
+        table[key] = row
+    return n, table
+
+
+def collect(weeks: list, wanted: set[str], table: dict[str, array] | None = None) -> dict[str, array]:
     """Every series for the wanted product ids, one value a week (-1 for a
     week without a price). Each item of `weeks` is a Monday's prices, or a
-    function that loads them, so only one week's table is in memory at once."""
+    function that loads them, so only one week's table is in memory at once.
+    `table` (from load_base) is the starting point; it is cut or grown to the
+    number of weeks, and a week's prices overwrite it."""
     n = len(weeks)
-    table: dict[str, array] = {}
+    table = {} if table is None else table
+    for row in table.values():
+        if len(row) > n:
+            del row[n:]
+        elif len(row) < n:
+            row.extend(array("i", [-1]) * (n - len(row)))
     for w, week in enumerate(weeks):
         prices = week() if callable(week) else week
         for key, value in prices.items():
@@ -282,36 +335,64 @@ def species_pids(data_dir: Path, only: list[str] | None) -> dict[str, set[str]]:
     return out
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--data", default=str(HERE / "dist" / "data"), help="folder with data/<key>.json")
-    parser.add_argument("--out", default=str(HERE / "dist" / "history"))
-    parser.add_argument("--cache", default=str(ROOT / "cache" / "tcgcsv-history"))
-    parser.add_argument("--until", default="", help="last day to include (default: yesterday, UTC)")
-    parser.add_argument("--only", nargs="*", help="species keys to write")
-    parser.add_argument("--sleep", type=float, default=0.5, help="seconds between downloads")
-    args = parser.parse_args()
-
-    until = date.fromisoformat(args.until) if args.until else datetime.now(timezone.utc).date() - timedelta(days=1)
+def build(data_dir: Path, out: Path, cache: Path, until: date, only: list[str] | None = None,
+          base: Path | None = None, max_downloads: int = MAX_DOWNLOADS, sleep: float = 5.0,
+          fetch=None, unpack=None) -> dict:
+    """Write history/<key>.json for every Pokémon; returns a small report.
+    Weeks the base covers are never downloaded; the rest come from the cache,
+    else TCGCSV, at most `max_downloads` of them (0: no limit)."""
     days = mondays(until)
-    cache = Path(args.cache)
-    # Download what's missing first, then read the weeks back one at a time.
-    have = [bool(fetch_week(d, cache, args.sleep)["prices"]) for d in days]
+    pids = species_pids(data_dir, only)
+    wanted = set().union(*pids.values()) if pids else set()
+    base_n, table = load_base(base, wanted) if base else (0, {})
+    if base and not base_n:
+        raise SystemExit(f"no published history in {base} to build on")
+    base_n = min(base_n, len(days))
+    have = [True] * base_n
+    downloads, stopped = 0, ""
+    for d in days[base_n:]:
+        if load_day(cache, d) is None:
+            if max_downloads and downloads >= max_downloads:
+                stopped = f"stopped at {d}: {downloads} weeks downloaded this run (the limit)"
+                break
+            downloads += 1
+        try:
+            have.append(bool(fetch_week(d, cache, sleep, fetch, unpack)["prices"]))
+        except RuntimeError as exc:  # RateLimited included
+            stopped = f"stopped at {d}: {exc}"
+            break
+    if stopped:
+        log(stopped + "; writing what's built")
     # Weeks at the end that no archive covers yet are left off.
     n = max((i + 1 for i, ok in enumerate(have) if ok), default=0)
     if not n:
         raise SystemExit("no prices")
-
-    pids = species_pids(Path(args.data), args.only)
-    wanted = set().union(*pids.values()) if pids else set()
-    table = collect([(lambda d=d: (load_day(cache, d) or {}).get("prices", {})) for d in days[:n]], wanted)
+    table = collect([(lambda d=d: (load_day(cache, d) or {}).get("prices", {})) for d in days[:n]], wanted, table)
     index = by_product(table)
-    out = Path(args.out)
     changed = 0
     for key, mine in pids.items():
         if write_text(out / f"{key}.json", file_text(FIRST, n, species_series(mine, table, index))):
             changed += 1
-    log(f"{len(pids)} Pokémon, {n} weeks to {days[n - 1]}, {len(table)} series, {changed} files changed")
+    report = {"pokemon": len(pids), "weeks": n, "last": days[n - 1].isoformat(), "fromBase": base_n,
+              "downloads": downloads, "series": len(table), "changed": changed, "stopped": stopped}
+    log(json.dumps(report))
+    return report
+
+
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--data", default=str(HERE / "dist" / "data"), help="folder with data/<key>.json")
+    parser.add_argument("--out", default=str(HERE / "dist" / "history"))
+    parser.add_argument("--cache", default=str(ROOT / "cache" / "tcgcsv-history"))
+    parser.add_argument("--base", default="", help="published history/ to start from (the weekly Action: site/history)")
+    parser.add_argument("--until", default="", help="last day to include (default: yesterday, UTC)")
+    parser.add_argument("--only", nargs="*", help="species keys to write")
+    parser.add_argument("--max-downloads", type=int, default=MAX_DOWNLOADS, help="weeks a run may download (0: no limit)")
+    parser.add_argument("--sleep", type=float, default=5.0, help="seconds between downloads")
+    args = parser.parse_args(argv)
+    until = date.fromisoformat(args.until) if args.until else datetime.now(timezone.utc).date() - timedelta(days=1)
+    build(Path(args.data), Path(args.out), Path(args.cache), until, args.only,
+          Path(args.base) if args.base else None, args.max_downloads, args.sleep)
 
 
 if __name__ == "__main__":

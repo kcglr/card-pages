@@ -143,5 +143,74 @@ class HistoryBuildTests(unittest.TestCase):
             self.assertEqual(bh.species_pids(data, ["133-eevee"]), {})
 
 
+class FromThePublishedHistory(unittest.TestCase):
+    """The weekly Action starts from the site's history/ and downloads only
+    the weeks after it, a few at most, and stops on a 429."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.data, self.base, self.out, self.cache = root / "data", root / "site", root / "out", root / "cache"
+        self.data.mkdir()
+        self.base.mkdir()
+        (self.data / "134-vaporeon.json").write_text(json.dumps({"cards": [{"productId": "5"}, {"productId": "6"}]}),
+                                                     encoding="utf-8")
+        # Two weeks published: 2024-02-12 and 2024-02-19.
+        (self.base / "134-vaporeon.json").write_text(
+            bh.file_text(bh.FIRST, 2, {"5|Normal": [0, 100, 110], "9|Normal": [0, 1, 1]}), encoding="utf-8")
+        self.asked = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def fetch(self, answer):
+        def fetch(url, path):
+            self.asked.append(url.rsplit("prices-", 1)[1][:10])
+            if answer == 429:
+                raise bh.RateLimited(url + ": 429 Too Many Requests")
+            path.write_bytes(b"7z")
+            return True
+        return fetch
+
+    @staticmethod
+    def unpack(archive, dest):
+        write_prices(dest, "2024-02-26", "3", "1", [{"productId": 5, "subTypeName": "Normal", "marketPrice": 1.2},
+                                                    {"productId": 6, "subTypeName": "Holofoil", "marketPrice": 3}])
+
+    def series(self):
+        return json.loads((self.out / "134-vaporeon.json").read_text(encoding="utf-8"))
+
+    def test_only_the_new_week_is_downloaded(self):
+        report = bh.build(self.data, self.out, self.cache, date(2024, 2, 26), base=self.base, sleep=0,
+                          fetch=self.fetch(200), unpack=self.unpack)
+        self.assertEqual(self.asked, ["2024-02-26"])
+        self.assertEqual((report["weeks"], report["fromBase"], report["downloads"]), (3, 2, 1))
+        got = self.series()
+        self.assertEqual(got["n"], 3)
+        self.assertEqual(got["s"], {"5|Normal": [0, 100, 110, 120], "6|Holofoil": [2, 300]},
+                         "the base is kept, the new week added, other products' series left out")
+
+    def test_a_429_keeps_what_was_built(self):
+        report = bh.build(self.data, self.out, self.cache, date(2024, 3, 11), base=self.base, sleep=0,
+                          fetch=self.fetch(429), unpack=self.unpack)
+        self.assertEqual(self.asked, ["2024-02-26"], "one 429, then no more requests")
+        self.assertIn("429", report["stopped"])
+        self.assertEqual(self.series()["s"], {"5|Normal": [0, 100, 110]})
+        self.assertEqual(self.series()["n"], 2)
+
+    def test_at_most_a_few_downloads_a_run(self):
+        report = bh.build(self.data, self.out, self.cache, date(2024, 4, 1), base=self.base, max_downloads=2,
+                          sleep=0, fetch=self.fetch(200), unpack=self.unpack)
+        self.assertEqual(len(self.asked), 2)
+        self.assertEqual(report["weeks"], 4)
+        self.assertIn("limit", report["stopped"])
+
+    def test_no_published_history_writes_nothing(self):
+        with self.assertRaises(SystemExit):
+            bh.build(self.data, self.out, self.cache, date(2024, 2, 26), base=self.base / "missing", sleep=0,
+                     fetch=self.fetch(200), unpack=self.unpack)
+        self.assertFalse(self.out.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

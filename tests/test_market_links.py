@@ -229,5 +229,67 @@ class ParsingAndResolutionTests(unittest.TestCase):
             self.assertEqual(links.resolve_pricecharting(card())["status"], "unavailable")
 
 
+class PoliteBuildTests(unittest.TestCase):
+    """search/build_market_links.py: a 429 stops the asking, and a set that
+    couldn't be read keeps the links it had."""
+
+    def setUp(self):
+        import sys
+        from collections import defaultdict
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "search"))
+        import build_market_links as bml
+        self.bml = bml
+        self.index = defaultdict(list)
+        bml.STOP.clear()
+        self.addCleanup(bml.STOP.clear)
+
+    def test_a_429_stops_every_later_request(self):
+        asked = []
+
+        def fetch(url, retries=1):
+            asked.append(url)
+            raise links.RateLimited(url + ": 429 Too Many Requests")
+
+        with patch.object(links, "fetch_html", side_effect=fetch), patch.object(self.bml, "GAP", 0):
+            with self.assertRaises(links.RateLimited):
+                self.bml.polite_fetch(links.PC + "/console/a")
+            with self.assertRaises(links.RateLimited):
+                self.bml.polite_fetch(links.PC + "/console/b")
+        self.assertEqual(len(asked), 1, "nothing is asked after a 429")
+
+    def test_a_429_is_not_retried(self):
+        calls = []
+
+        def opener(request, timeout=20):
+            calls.append(request.full_url)
+            raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
+
+        with patch.object(links.urllib.request, "urlopen", side_effect=opener):
+            with self.assertRaises(links.RateLimited):
+                links.fetch_html(links.PC + "/console/a", retries=3)
+        self.assertEqual(len(calls), 1)
+
+    def test_a_failed_set_keeps_its_links(self):
+        jungle = card(name="Vaporeon", setName="Jungle", cardNumber="12/64", id="134-base2-12-holo")
+        fossil = card(name="Lapras", setName="Fossil", cardNumber="10/62", id="131-base3-10-holo")
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            (out / "134-vaporeon.json").write_text(json.dumps({
+                "134-base2-12-holo": {"pricechartingUrl": "https://www.pricecharting.com/game/pokemon-jungle/vaporeon-12"},
+                "134-base2-12-old": {"cardmarketUrl": "https://cardmarket.example/x"}}), encoding="utf-8")
+            (out / "131-lapras.json").write_text(json.dumps({
+                "131-base3-10-holo": {"pricechartingUrl": "https://www.pricecharting.com/game/pokemon-fossil/lapras-10"}}),
+                encoding="utf-8")
+            catalog = {"134-vaporeon": [jungle], "131-lapras": [fossil]}
+            mapping = {("ENG", "Jungle"): "Pokemon Jungle", ("ENG", "Fossil"): "Pokemon Fossil"}
+            matched, kept = self.bml.write_links(catalog, mapping, self.index, out, {"Pokemon Jungle"})
+            vaporeon = json.loads((out / "134-vaporeon.json").read_text(encoding="utf-8"))
+            lapras = json.loads((out / "131-lapras.json").read_text(encoding="utf-8"))
+        self.assertEqual(kept, 1)
+        self.assertIn("pricechartingUrl", vaporeon["134-base2-12-holo"], "Jungle failed, so its link stays")
+        self.assertIn("134-base2-12-old", vaporeon, "other links stay too")
+        self.assertNotIn("131-base3-10-holo", lapras, "Fossil was read and has no match, so the link goes")
+
+
 if __name__ == "__main__":
     unittest.main()

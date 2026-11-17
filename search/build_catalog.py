@@ -1307,7 +1307,9 @@ def run(args) -> dict:
     fetch["requests"] = http.count
     log("Reading TCGCSV…")
     tcg = src.load_tcgcsv(tcg_folder)
-    history = src.history_subtypes(Path(args.history)) if args.history else {}
+    history: dict[str, set] = {}
+    for folder in args.history or ():
+        src.history_subtypes(Path(folder), out=history)
     previous_index, previous = load_previous(Path(args.previous) if args.previous else None)
     species = Species(previous_index.get("species") or [])
     builder = Builder(tdx, tcg, history, species)
@@ -1414,8 +1416,9 @@ def main(argv=None) -> None:
     parser.add_argument("--ids", default=str(IDS_PATH), help="the id crosswalk to read")
     parser.add_argument("--save-ids", action="store_true", help="write the updated crosswalk back to --ids")
     parser.add_argument("--overrides", default=str(OVERRIDES_PATH))
-    parser.add_argument("--history", default=str(HISTORY_DEFAULT),
-                        help="weekly price extracts (search/build_history.py) used as subtype evidence")
+    parser.add_argument("--history", nargs="*", default=[str(HISTORY_DEFAULT)],
+                        help="folders of price history used as subtype evidence: the weekly extracts "
+                             "(cache/tcgcsv-history) and/or the published history/ files")
     parser.add_argument("--tcgdex-zip", default="", help="use this zip (the Cardmarket step's) instead of downloading")
     parser.add_argument("--offline", action="store_true", help="no requests; use the caches as they are")
     parser.add_argument("--force-sync", action="store_true", help="ignore TCGCSV's daily limit and saved dates")

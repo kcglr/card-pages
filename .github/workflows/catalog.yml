@@ -86,14 +86,20 @@ jobs:
       # --strict stops here when a guard fails: the catalog shrank by more
       # than 5%, a Pokémon lost more than 20% of its printings, or the
       # TCGplayer match rate fell by more than 2 points.
+      # The subtypes TCGplayer has sold (1st Edition and so on) come from the
+      # price history: the cached weekly extracts, if any, and the site's own
+      # history/ files, so a fresh runner with an empty cache builds the same list.
       - name: Build the card list (data/, details/)
         run: |
           mkdir -p site/ids
           [ -f site/ids/catalog-ids.json ] || cp search/catalog-ids.json site/ids/catalog-ids.json
           python -I search/build_catalog.py --out search/dist --previous site/data \
+            --history cache/tcgcsv-history site/history \
             --ids site/ids/catalog-ids.json --save-ids --strict ${{ inputs.allow_shrink && '--allow-shrink' || '' }}
           mkdir -p cache/catalog && find search/dist/data -maxdepth 1 -name '*.json' -exec cp {} cache/catalog/ \;
 
+      # One request at a time, a second apart. After a 429 it asks nothing
+      # more, and sets it couldn't read keep their links.
       - name: Build PriceCharting links
         continue-on-error: true
         run: python search/build_market_links.py --data cache/catalog --out search/dist/links
@@ -102,20 +108,23 @@ jobs:
         continue-on-error: true
         run: python search/build_cardmarket_links.py --data cache/catalog --out search/dist/links --archive cache/own-catalog/tcgdex/cards-database.zip
 
-      # Weekly TCGplayer prices since 2024-02-12 from TCGCSV's daily archives.
-      # The first run downloads every week (~150 archives, ~450 MB); after
-      # that the cache above holds them and only new weeks are fetched.
+      # Weekly TCGplayer prices since 2024-02-12. It starts from the site's
+      # history/ and adds only the weeks after it: usually one TCGCSV archive,
+      # never more than three, five seconds apart. A 429 stops the asking and
+      # what's built is kept.
       - name: Build price history
         continue-on-error: true
         run: |
           command -v 7z >/dev/null || sudo apt-get install -y -qq p7zip-full
-          python search/build_history.py --data cache/catalog --out search/dist/history
+          python search/build_history.py --data cache/catalog --out search/dist/history \
+            --base site/history --max-downloads 3 --sleep 5
 
-      # The day's prices for the new list (one archive), so new printings are
-      # priced before the next daily run.
+      # The day's prices for the new list, so new printings are priced before
+      # the next daily run. --saved-ok reuses the daily run's archive from the
+      # shared cache instead of downloading it again.
       - name: Build prices
         continue-on-error: true
-        run: python search/build_prices.py --data cache/catalog --out search/dist/prices
+        run: python search/build_prices.py --data cache/catalog --out search/dist/prices --saved-ok
 
       - name: Copy into the site
         run: |

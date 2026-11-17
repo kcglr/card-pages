@@ -18,6 +18,7 @@ import threading
 import time
 import unicodedata
 import urllib.parse
+import urllib.error
 import urllib.request
 from functools import lru_cache
 from html.parser import HTMLParser
@@ -353,16 +354,27 @@ class ProductParser(HTMLParser):
         return []
 
 
+class RateLimited(OSError):
+    """PriceCharting answered 429 (too many requests): stop asking for now."""
+
+
 def fetch_html(url: str, retries: int = 1) -> str:
+    """A 429 raises RateLimited at once, with no retry."""
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "text/html"})
     for attempt in range(retries):
         try:
             with _network_slots, urllib.request.urlopen(request, timeout=20) as response:
                 return response.read(5_000_000).decode("utf-8", "replace")
+        except urllib.error.HTTPError as exc:
+            if exc.code == 429:
+                raise RateLimited(f"{url}: 429 Too Many Requests") from exc
+            if attempt == retries - 1:
+                raise
+            time.sleep(5 * (attempt + 1))
         except OSError:
             if attempt == retries - 1:
                 raise
-            time.sleep(attempt + 1)
+            time.sleep(5 * (attempt + 1))
     return ""
 
 

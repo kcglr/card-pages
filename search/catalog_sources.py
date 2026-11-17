@@ -94,6 +94,7 @@ class Http:
         hdrs = {"User-Agent": USER_AGENT, "Accept-Encoding": "gzip", "Accept": "*/*"}
         hdrs.update(headers or {})
         last_error: Exception | None = None
+        backoff = 0.0
         for attempt in range(retries):
             wait = self.last + self.gap - self.clock()
             if wait > 0:
@@ -115,14 +116,26 @@ class Http:
                 last_error = exc
                 if exc.code not in (408, 429, 500, 502, 503, 504):
                     raise
+                if exc.code == 429:  # too many requests: wait as asked, else long
+                    backoff = retry_after(exc.headers, 30.0 * (attempt + 1))
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 self.log.append((url, 0))
                 last_error = exc
             finally:
                 self.last = self.clock()
             if attempt < retries - 1:
-                self.sleep(2.0 * (attempt + 1) ** 2)
+                self.sleep(backoff or 2.0 * (attempt + 1) ** 2)
+                backoff = 0.0
         raise RuntimeError(f"GET {url} failed: {last_error}") from last_error
+
+
+def retry_after(headers, default: float, cap: float = 300.0) -> float:
+    """Seconds a 429 asks us to wait (Retry-After), else `default`."""
+    try:
+        value = float((headers or {}).get("Retry-After") or 0)
+    except (TypeError, ValueError):
+        value = 0
+    return min(cap, value if value > 0 else default)
 
 
 # ---------------------------------------------------------------- TCGdex zip
@@ -442,19 +455,34 @@ def load_tcgcsv(folder: Path, categories=CATEGORIES) -> dict:
     return out
 
 
-def history_subtypes(folder: Path, weeks: int = 0) -> dict[str, set[str]]:
-    """Subtypes that had a market price in the weekly extracts that
-    search/build_history.py keeps (cache/tcgcsv-history/<day>.json.gz)."""
-    out: dict[str, set[str]] = {}
-    files = sorted(folder.glob("*.json.gz")) if folder.is_dir() else []
+def history_subtypes(folder: Path, weeks: int = 0, out: dict[str, set[str]] | None = None) -> dict[str, set[str]]:
+    """Subtypes that had a market price, from either kind of history
+    search/build_history.py writes:
+    - the weekly extracts it keeps (cache/tcgcsv-history/<day>.json.gz);
+    - the published files (history/<key>.json), whose series are keyed
+      "pid|subtype". These are on the site, so a cold cache still has them.
+    `weeks` keeps only the newest extracts."""
+    out = {} if out is None else out
+
+    def add(key) -> None:
+        pid, _, sub = str(key).partition("|")
+        if pid and sub:
+            out.setdefault(pid, set()).add(sub)
+
+    if not folder.is_dir():
+        return out
+    files = sorted(folder.glob("*.json.gz"))
     if weeks:
         files = files[-weeks:]
     for path in files:
+        for key in ((read_json(path, {}) or {}).get("prices") or {}):
+            add(key)
+    for path in sorted(folder.glob("*.json")):
         data = read_json(path, {}) or {}
-        for key in (data.get("prices") or {}):
-            pid, _, sub = str(key).partition("|")
-            if pid and sub:
-                out.setdefault(pid, set()).add(sub)
+        series = data.get("s") if isinstance(data, dict) else None
+        for key, values in (series or {}).items():
+            if isinstance(values, list) and any(v is not None for v in values[1:]):
+                add(key)
     return out
 
 

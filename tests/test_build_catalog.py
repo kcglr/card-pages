@@ -182,6 +182,11 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(http.count, 2)
         self.assertIn(2.0, self.slept)
 
+    def test_a_429_waits_long_not_in_a_tight_loop(self):
+        http = self.make([429, FakeResponse(200, {}, b"fine")])
+        self.assertEqual(http.get("https://tcgcsv.com/a")[2], b"fine")
+        self.assertIn(30.0, self.slept)
+
     def test_gives_up_on_a_bad_request(self):
         http = self.make([400])
         with self.assertRaises(urllib.error.HTTPError):
@@ -542,6 +547,31 @@ class SmallBuild(unittest.TestCase):
         jp = next(x for x in rows[134] if x["lang"] == "JP")
         self.assertEqual((jp["image"], jp["imageLarge"]),
                          (bc.CDN + "444_in_400x400.jpg", bc.CDN + "444_in_1000x1000.jpg"))
+
+
+class PublishedHistory(unittest.TestCase):
+    """A run with an empty price-history cache (a fresh GitHub runner) must
+    still know the subtypes the site's own history/ files have seen."""
+
+    def test_cold_cache_keeps_the_1st_edition_printings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            site, cold = Path(tmp) / "history", Path(tmp) / "cache"
+            site.mkdir()
+            (site / "134-vaporeon.json").write_text(
+                '{"v":1,"start":"2024-02-12","step":7,"n":2,"s":{\n'
+                '"444|1st Edition":[0,500,null],\n"444|Holofoil":[1,null]\n}}\n', encoding="utf-8")
+            history: dict = {}
+            for folder in (cold, site):  # as the weekly Action passes them
+                src.history_subtypes(folder, out=history)
+        self.assertEqual(history, {"444": {"1st Edition"}}, "a series with no price says nothing")
+        tdx, tcg = fixture()
+
+        def jp(hist):
+            units = bc.Builder(tdx, tcg, hist, bc.Species(SPECIES)).build()
+            return {p["label"]: p["pid"] for u in units if u["lang"] == "JP" for p in u["printings"]}
+
+        self.assertEqual(jp({}), {"Standard": "444"})
+        self.assertEqual(jp(history), {"1st Edition": "444", "Standard": "444"})
 
 
 class Pictures(unittest.TestCase):
