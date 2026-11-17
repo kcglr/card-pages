@@ -270,12 +270,19 @@ a header tinted in the same colour. Its colours stay light in dark mode too.
   official rarity, the product a card was first found in, and the catalog's
   collector's note.
 
-The details come from `search/build_catalog.py`, which writes them beside the
-card list: the illustrator and series from TCGdex's card data, one small file
-per Pokémon in `search/dist/details/<key>.json`. The
-site fetches a Pokémon's file when its binder opens. The "found in" product and
-the collector's notes came from PokéCottage and went with the switch to our own
-list (docs/OWN-CATALOG-SWITCH.md).
+The card list and pictures come from PokéCottage's master sets
+(`search/build_index.py`). The prices are our own, from TCGCSV's daily
+archives. The details come from `search/build_details.py`, built from the
+same PokéCottage downloads: the illustrator, series, the "found in" product
+and the collector's note. There is one small file per Pokémon in
+`search/dist/details/<key>.json`, and the site fetches it when that
+Pokémon's binder opens.
+
+For a few hours on 2026-11-17 (r14) the site ran on our own list from TCGdex
+and TCGCSV. It went back to PokéCottage the same day, because Pullfolio stays
+a non-commercial, friends-and-family project. The own list
+(`search/build_catalog.py`) stays as a standby; docs/OWN-CATALOG-SWITCH.md
+has both switches.
 
 The site logos in `search/assets/markets/` are each company's own icon,
 downloaded once from its own domain and kept at 64×64:

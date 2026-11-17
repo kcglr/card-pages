@@ -1,5 +1,12 @@
 # Switching to our own card list: the differences (2026-11-17)
 
+> **Later the same day: back on PokéCottage's card list and pictures, with
+> our own prices.** Pullfolio stays a friends-and-family project, so the
+> reason for leaving PokéCottage went away. See
+> [Back on PokéCottage's list](#back-on-pokécottages-list-2026-11-17). The own
+> list stays in the source as a standby. Everything below describes the
+> switch to it and r14.
+
 The site was switched to our own card list on this PC, and every PokéCottage
 dependency was taken out of the source. **Nothing is live yet.** Nothing was
 pushed or published, and `cache/pages-repo` wasn't touched. The numbers below
@@ -361,6 +368,112 @@ Two things it turned up:
   403 for the product picture and TCGdex 404, so the card back shows.
   Examples: Vaporeon's Master Ball Holo printings and Pikachu's unnumbered
   promos. Only another picture source would fix this.
+
+## Back on PokéCottage's list (2026-11-17)
+
+**Why.** The own list was built so the site wouldn't depend on PokéCottage
+once it went commercial. On 2026-11-17 the user settled that Pullfolio stays
+a non-commercial, friends-and-family project: "keep this to friends and
+family self use project". Accounts will use Supabase's free plan, a separate
+piece of work. Without the commercial reason, PokéCottage's list is the
+better one:
+
+- 81,659 printings against 64,786: English 35,747, Japanese 29,310 and
+  **Chinese 16,602**;
+- print codes and collector variants, the product a promo was first found in,
+  and the collector's notes;
+- its own scans: all but 5 printings have one.
+
+Asked whether prices should come back from PokéCottage too, the user chose
+**keep our own prices**.
+
+**What the site uses now:**
+
+- **Card list:** PokéCottage's master sets, as in r13.5, with PokéCottage's
+  ids (`search/build_index.py`). Each run asks for every species file with
+  its ETag and an honest User-Agent (`Pullfolio-catalog/1.0`), four at a
+  time. A 429 stops all further asking, with no retries, and keeps the files
+  already there.
+  - Product ids PokéCottage doesn't give are looked up in TCGCSV's groups and
+    products (`search/tcgplayer_lookup.py`). The files the own list saved are
+    read first, so a run usually asks TCGCSV for nothing here. A 429 stops it.
+- **Card details:** `search/build_details.py` writes them from the same
+  downloads (illustrator, series, found in, collector's note).
+- **Pictures:** PokéCottage's first. A picture that fails turns into
+  TCGplayer's (by product id), then TCGdex's, then the card back
+  (`search/image-fallback.js`).
+  - The TCGdex picture for a PokéCottage id comes from
+    `search/tcgdex-pictures.json.gz`: 29,879 printings, made from r14's own
+    list for the ids both lists share (`search/tcgdex_pictures.py`).
+- **Prices:** unchanged and ours. One TCGCSV archive a day
+  (`prices.yml`, `search/build_prices.py`): the market price, else the
+  cheapest TCGplayer Direct listing. Nothing asks PokéCottage's price worker.
+  Chinese printings stay unpriced, since TCGplayer doesn't sell them.
+- **Price history:** the weekly series, keyed `pid|subtype`, built for
+  PokéCottage's product ids.
+- **Footer:** "Cards and pictures: PokéCottage. Price data: TCGCSV.", with
+  TCGplayer's notice as before.
+- **Standby:** `search/build_catalog.py` stays. Run "Weekly catalog refresh"
+  by hand with `catalog = own` to build the own list again.
+
+### The local build
+
+An offline-for-prices build on this PC (2026-11-17), seeded with r13.5's
+files (site 334946a):
+
+- **Identical to r13.5:** 1,025 Pokémon and 81,659 printings, 62,157 with a
+  product id. No id, product id or field differs, apart from the new
+  `tcgdex` field on 29,879 printings. The details files are byte for byte
+  the same.
+- **Pictures:** 81,654 from PokéCottage; 5 printings have none.
+- **Prices** (the 2026-11-16 archive): 56,442 printings priced. That's
+  English 34,329, Japanese 22,113 and Chinese none; r14 had 55,987.
+- **History:** 145 weeks, 54,306 series, with 0 downloads. 59,812 printings
+  have one; r14 had 59,317.
+- **Links:** the live links, plus 279 from r13.5's files for printings the
+  live ones don't cover.
+
+The local preview (Chrome) checked the following:
+
+- PokéCottage's thumbnails and large scans load.
+- A broken picture steps to TCGplayer's, then TCGdex's.
+- A pulled-out card shows its market price, its history chart, the exact
+  PriceCharting and Cardmarket links, and its details.
+- A Chinese card says it has no market price.
+- The footer is right in English and Turkish.
+- My binder works.
+- There are no requests to the price worker or tcgcsv.com, and no console
+  errors.
+
+### Saved binder cards
+
+5,798 r14 ids exist only in the own list: Japanese 3,418, English 2,380.
+After the switch, a copy saved under one of them is "not in the latest
+catalog". It still shows from its saved snapshot (picture, set, number). It
+keeps its price when the Pokémon's price file has its product id, and "Find
+its printing" offers the PokéCottage printings to move it to.
+
+By TCGplayer product, the crosswalk could map some of them back:
+
+- **455** match exactly one PokéCottage printing that no r14 id already uses
+  (448 of them under the same Pokémon);
+- **783** match several;
+- **4,560** match none; 1,620 of these have no product id at all.
+
+Nothing maps them automatically. The app has no alias mechanism, so the
+455 would need one. The cards were saved during the few hours r14 was live.
+
+### Going live
+
+1. The source: builders restored, workflow with `catalog` and `seed_ref`,
+   app changes.
+2. The site's `history/` replaced with the history built here, like
+   334946a. It's built for both lists' product ids, so r14 loses no series
+   before the switch. The next catalog run keeps only PokéCottage's.
+3. "Weekly catalog refresh" by hand: `catalog = pokecottage`,
+   `seed_ref = 334946a`. First as a dry run, then for real.
+4. The app released through `cache/pages-repo` as r15.
+5. A live check in Chrome, Firefox and WebKit.
 
 ## How to reproduce
 

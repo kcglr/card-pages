@@ -1,8 +1,14 @@
 # Weekly catalog refresh for Pullfolio.
-# Builds the card list from TCGdex and TCGCSV (search/build_catalog.py), then
-# links/, history/ and prices/, and pushes ONLY data/, details/, links/,
-# history/, prices/, ids/ and THIRD_PARTY_NOTICES.txt to kcglr/card-pages.
-# App code (index.html, *.js, *.css, assets/) is never touched.
+# Builds the card list, then links/, details/, history/ and prices/, and pushes
+# ONLY those data folders to kcglr/card-pages. App code (index.html, *.js,
+# *.css, assets/) is never touched.
+#
+# The card list comes from PokéCottage's master sets (search/build_index.py),
+# as it did up to r13.5 and again since 2026-11-17: the site is a
+# friends-and-family, non-commercial project. Our own list from TCGdex and
+# TCGCSV (search/build_catalog.py) stays as a standby: run this by hand with
+# catalog = own to build it instead (docs/OWN-CATALOG-SWITCH.md).
+#
 # Needs the repo secret PAGES_TOKEN: a fine-grained PAT with
 # Contents: Read and write on kcglr/card-pages only.
 # Daily prices between these runs come from prices.yml.
@@ -17,14 +23,27 @@ on:
         description: "Build and compare only, don't push"
         type: boolean
         default: false
+      catalog:
+        description: "Which card list to build: PokéCottage's, or our own standby (TCGdex + TCGCSV)"
+        type: choice
+        options: [pokecottage, own]
+        default: pokecottage
+      seed_ref:
+        description: "PokéCottage only, once when switching back: the site commit whose data/ and details/ to start from (else the live ones)"
+        type: string
+        default: ""
       allow_shrink:
-        description: "One-time, for the switch from the PokéCottage list: allow the catalog to shrink (Chinese and print codes go)"
+        description: "Own list only, once when switching to it: allow the catalog to shrink"
         type: boolean
         default: false
 
 concurrency:
   group: catalog
   cancel-in-progress: false
+
+env:
+  # The scheduled run has no inputs: it builds PokéCottage's list.
+  CATALOG: ${{ inputs.catalog || 'pokecottage' }}
 
 jobs:
   refresh:
@@ -49,8 +68,9 @@ jobs:
       - name: Install requirements
         run: pip install -r requirements.txt
 
-      # The TCGdex zip and TCGCSV's products, so a run asks only for what
-      # changed (a full TCGCSV sync is about 1,400 requests).
+      # The TCGdex zip (Cardmarket links) and TCGCSV's products (the own list,
+      # and product ids for PokéCottage cards without a TCGplayer link), so a
+      # run asks only for what changed.
       - name: Restore source caches
         uses: actions/cache@v4
         with:
@@ -60,6 +80,17 @@ jobs:
             cache/own-catalog/tcgdex-api
           key: own-catalog-${{ github.run_id }}
           restore-keys: own-catalog-
+
+      # PokéCottage's ETags, so unchanged species files answer 304.
+      - name: Restore PokéCottage download caches
+        if: env.CATALOG == 'pokecottage'
+        uses: actions/cache@v4
+        with:
+          path: |
+            search/dist/data/_etags.json
+            search/dist/details/_etags.json
+          key: pokecottage-etags-${{ github.run_id }}
+          restore-keys: pokecottage-etags-
 
       - name: Restore weekly price archive extracts
         uses: actions/cache@v4
@@ -81,15 +112,58 @@ jobs:
           cp site/links/*.json search/dist/links/ 2>/dev/null || true
           python -c "import json;print('live:',json.load(open('site/data/index.json'))['counts'])"
 
-      # Ids are kept through the crosswalk, saved in the site under ids/. The
-      # first run starts from the one in this repo (search/catalog-ids.json).
-      # --strict stops here when a guard fails: the catalog shrank by more
-      # than 5%, a Pokémon lost more than 20% of its printings, or the
-      # TCGplayer match rate fell by more than 2 points.
-      # The subtypes TCGplayer has sold (1st Edition and so on) come from the
-      # price history: the cached weekly extracts, if any, and the site's own
-      # history/ files, so a fresh runner with an empty cache builds the same list.
-      - name: Build the card list (data/, details/)
+      # The previous PokéCottage list: product ids it already resolved are
+      # kept. Switching back from the own list, seed_ref names the last site
+      # commit with PokéCottage's list (334946a for r13.5).
+      - name: Seed the PokéCottage list
+        if: env.CATALOG == 'pokecottage'
+        env:
+          SEED_REF: ${{ inputs.seed_ref }}
+        run: |
+          mkdir -p search/dist/data search/dist/details
+          if [ -n "$SEED_REF" ]; then
+            git -C site archive "$SEED_REF" data details | tar -x -C search/dist
+            echo "seeded from site $SEED_REF"
+            # Its market links fill in the cards the live links don't have
+            # (the live ones win), so a PriceCharting 429 can't lose them.
+            mkdir -p cache/seed && git -C site archive "$SEED_REF" links | tar -x -C cache/seed
+            python - <<'PY'
+          import json
+          from pathlib import Path
+          added = 0
+          for old in sorted(Path("cache/seed/links").glob("*-*.json")):
+              live = Path("search/dist/links") / old.name
+              have = json.loads(live.read_text(encoding="utf-8")) if live.is_file() else {}
+              for cid, links in json.loads(old.read_text(encoding="utf-8")).items():
+                  if cid not in have:
+                      have[cid] = links
+                      added += 1
+              live.write_text(json.dumps(have, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+          print("links added from the seed:", added)
+          PY
+          else
+            cp site/data/*.json search/dist/data/ 2>/dev/null || true
+            cp site/details/*.json search/dist/details/ 2>/dev/null || true
+          fi
+          python -c "import json;print('seed:',json.load(open('search/dist/data/index.json'))['counts'])"
+
+      # Four downloads at a time with an honest User-Agent; a 429 stops the
+      # asking and keeps the seeded files. Product ids PokéCottage doesn't
+      # give are looked up in the cached TCGCSV products.
+      - name: Build the card list from PokéCottage (data/)
+        if: env.CATALOG == 'pokecottage'
+        run: |
+          python search/build_index.py --out search/dist
+          mkdir -p cache/catalog && find search/dist/data -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} cache/catalog/ \;
+
+      # Standby. Ids are kept through the crosswalk, saved in the site under
+      # ids/. --strict stops here when a guard fails: the catalog shrank by
+      # more than 5%, a Pokémon lost more than 20% of its printings, or the
+      # TCGplayer match rate fell by more than 2 points. The subtypes
+      # TCGplayer has sold come from the price history (cached extracts and
+      # the site's history/).
+      - name: Build our own card list (data/, details/)
+        if: env.CATALOG == 'own'
         run: |
           mkdir -p site/ids
           [ -f site/ids/catalog-ids.json ] || cp search/catalog-ids.json site/ids/catalog-ids.json
@@ -106,7 +180,20 @@ jobs:
 
       - name: Build Cardmarket links
         continue-on-error: true
-        run: python search/build_cardmarket_links.py --data cache/catalog --out search/dist/links --archive cache/own-catalog/tcgdex/cards-database.zip
+        run: |
+          if [ ! -f cache/own-catalog/tcgdex/cards-database.zip ]; then
+            mkdir -p cache/own-catalog/tcgdex
+            curl -fsSL -A "Pullfolio-catalog/1.0 (+https://kcglr.github.io/card-pages)" \
+              -o cache/own-catalog/tcgdex/cards-database.zip https://codeload.github.com/tcgdex/cards-database/zip/refs/heads/master
+          fi
+          python search/build_cardmarket_links.py --data cache/catalog --out search/dist/links --archive cache/own-catalog/tcgdex/cards-database.zip
+
+      # Illustrator, series, where a promo was found and the collector's note,
+      # from the species files build_index.py just saved (no second download).
+      - name: Build card details (details/)
+        if: env.CATALOG == 'pokecottage'
+        continue-on-error: true
+        run: python search/build_details.py --index search/dist/data/index.json --out search/dist/details --raw search/dist/raw
 
       # Weekly TCGplayer prices since 2024-02-12. It starts from the site's
       # history/ and adds only the weeks after it: usually one TCGCSV archive,
@@ -119,23 +206,37 @@ jobs:
           python search/build_history.py --data cache/catalog --out search/dist/history \
             --base site/history --max-downloads 3 --sleep 5
 
-      # The day's prices for the new list, so new printings are priced before
-      # the next daily run. --saved-ok reuses the daily run's archive from the
-      # shared cache instead of downloading it again.
+      # The day's prices for this list (keyed by its TCGplayer product ids), so
+      # new printings are priced before the next daily run. --saved-ok reuses
+      # the daily run's archive from the shared cache.
       - name: Build prices
         continue-on-error: true
         run: python search/build_prices.py --data cache/catalog --out search/dist/prices --saved-ok
 
+      - name: Sanity check (refuse to publish a shrunken PokéCottage list)
+        if: env.CATALOG == 'pokecottage'
+        run: |
+          python - <<'PY'
+          import json, sys
+          old = json.load(open("site/data/index.json"))["counts"]
+          new = json.load(open("search/dist/data/index.json"))["counts"]
+          print("old", old); print("new", new)
+          for k in ("species", "variants"):
+              if new[k] < old[k] * 0.95:
+                  sys.exit(f"{k} dropped from {old[k]} to {new[k]}; not publishing")
+          PY
+
       - name: Copy into the site
         run: |
-          find search/dist/data -maxdepth 1 -name '*.json' -exec cp {} site/data/ \;
-          find search/dist/details -maxdepth 1 -name '*.json' -exec cp {} site/details/ \;
+          find search/dist/data -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} site/data/ \;
+          find search/dist/details -maxdepth 1 -name '*.json' ! -name '_etags.json' -exec cp {} site/details/ \;
           cp search/dist/links/*.json site/links/
           if [ -d search/dist/history ]; then mkdir -p site/history && cp search/dist/history/*.json site/history/; fi
           if [ -d search/dist/prices ]; then mkdir -p site/prices && cp search/dist/prices/*.json site/prices/; fi
-          cp search/dist/THIRD_PARTY_NOTICES.txt site/
+          if [ "$CATALOG" = own ]; then cp search/dist/THIRD_PARTY_NOTICES.txt site/; fi
           cd site
-          git add data details links ids THIRD_PARTY_NOTICES.txt
+          git add data details links
+          if [ "$CATALOG" = own ]; then git add ids THIRD_PARTY_NOTICES.txt; fi
           if [ -d history ]; then git add history; fi
           if [ -d prices ]; then git add prices; fi
           git diff --cached --stat | tail -n 3

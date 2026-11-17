@@ -39,13 +39,16 @@ test('a snapshot keeps what pricing and display need, and whether the product is
   assert.equal(core.snapOf(data.cards[4], core.pidCounts(data.cards)).pid, '');
 });
 
-test('saved pictures are kept only from TCGdex and TCGplayer, so an old PokéCottage one is dropped', () => {
+test('saved pictures are kept from PokéCottage, TCGplayer and TCGdex, and dropped from anywhere else', () => {
   const data = jungle();
-  const tp = 'https://tcgplayer-cdn.tcgplayer.com/product/45123_in_400x400.jpg';
-  const old = 'https://pokecottagecdn.com/mastersets/images/cards/vaporeon__thumb.webp';
-  const keep = core.snapOf(Object.assign({}, data.cards[0], { image: tp }), core.pidCounts(data.cards));
-  assert.equal(keep.img, tp);
-  const gone = core.snapOf(Object.assign({}, data.cards[0], { image: old, imageLarge: old }), core.pidCounts(data.cards));
+  const counts = core.pidCounts(data.cards);
+  for (const url of ['https://pokecottagecdn.com/mastersets/images/cards/vaporeon__thumb.webp',
+                     'https://tcgplayer-cdn.tcgplayer.com/product/45123_in_400x400.jpg',
+                     'https://assets.tcgdex.net/en/base/base2/12/low.webp']) {
+    assert.equal(core.snapOf(Object.assign({}, data.cards[0], { image: url }), counts).img, url);
+  }
+  const other = 'https://example.org/vaporeon.webp';
+  const gone = core.snapOf(Object.assign({}, data.cards[0], { image: other, imageLarge: other }), counts);
   assert.equal(gone.img, '');
   assert.equal(gone.imgL, '');
 });
