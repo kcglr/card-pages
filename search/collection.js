@@ -1631,7 +1631,8 @@
 
   /* ---- the summary card's drawer: Breakdown, Value over time, Top movers ---- */
 
-  var SHELVES = [["breakdown", "shelf.breakdown"], ["history", "shelf.history"], ["movers", "movers.title"]];
+  // [name, the panel's title, the tab's short label: one line at phone width, in Turkish too]
+  var SHELVES = [["breakdown", "shelf.breakdown", "tab.breakdown"], ["history", "shelf.history", "tab.history"], ["movers", "movers.title", "tab.movers"]];
   function shelfLabel(name) {
     for (var i = 0; i < SHELVES.length; i++) if (SHELVES[i][0] === name) return SHELVES[i][1];
     return "";
@@ -1648,7 +1649,7 @@
       SHELVES.map(function (s, i) {
         var on = at === i;
         return '<button type="button" class="mine-tab-btn' + (on ? " is-on" : "") + '" data-sum="shelf" data-val="' + s[0] +
-          '" aria-expanded="' + on + '"' + (on ? ' aria-controls="mine-shelf"' : "") + ">" + esc(t(s[1])) + "</button>";
+          '" aria-expanded="' + on + '"' + (on ? ' aria-controls="mine-shelf"' : "") + ">" + esc(t(s[2])) + "</button>";
       }).join("") + "</div>";
   }
 
