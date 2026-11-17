@@ -15,6 +15,7 @@ function fakeImg(src, extra) {
     set src(v) { attrs.src = v; },
     getAttribute(k) { return k in attrs ? attrs[k] : null; },
     setAttribute(k, v) { attrs[k] = String(v); },
+    removeAttribute(k) { delete attrs[k]; },
   };
 }
 function fail(img) {
@@ -65,6 +66,21 @@ test('pictures it can\'t stand in for are left to the page', () => {
   f._onError(div);
   assert.ok(!div.stopped);
   assert.equal(f.fallbackFor('https://example.org/x.webp'), '');
+});
+
+test('a PokéCottage picture with no stand-in is hidden, not shown broken, until a load works', () => {
+  const f = require('../search/image-fallback.js');
+  const img = fakeImg(PC + 'nothing__thumb.webp');
+  f._onError(fail(img));
+  assert.equal(img.style.visibility, 'hidden', 'no broken-image icon over the card back');
+  assert.equal(img.getAttribute('data-broken'), '1');
+  f._onLoad({ target: img });
+  assert.equal(img.style.visibility, '');
+  assert.equal(img.getAttribute('data-broken'), null);
+  // Other sites' pictures are still left alone.
+  const other = fakeImg('https://example.org/y.webp');
+  f._onError(fail(other));
+  assert.equal(other.style.visibility, undefined);
 });
 
 test('after three PokéCottage failures in a row, src() goes straight to TCGplayer, until one loads', () => {
