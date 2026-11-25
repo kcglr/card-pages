@@ -21,6 +21,10 @@ APP_FILES = (
     "card-tilt.css", "binder.js", "i18n.js", "price-pick.js", "collection-core.js", "collection-store.js",
     "collection-sync.js", "collection-supabase.js", "account.js", "price-history.js", "price-fallback.js", "image-fallback.js", "collection.js",
     "theme.css",
+    # The page's wrapper: the manifest, the home-screen icons, the picture a
+    # shared link shows, and the page GitHub Pages serves for a wrong address.
+    "manifest.webmanifest", "404.html",
+    "assets/icon-32.png", "assets/icon-180.png", "assets/icon-192.png", "assets/icon-512.png", "assets/share.png",
     "assets/pullfolio-logo.svg", "assets/pullfolio-icon.svg", "assets/binder-charcoal.webp",
     "assets/binder-page.webp",
     "assets/markets/tcgplayer.png", "assets/markets/ebay.png", "assets/markets/pricecharting.png",

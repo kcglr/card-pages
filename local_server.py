@@ -83,7 +83,9 @@ def static_path(url_path: str) -> Path | None:
         return SEARCH / app_files[url_path]
     if url_path == "/theme.css":
         return SEARCH / "theme.css"
-    if url_path in {"/assets/pullfolio-logo.svg", "/assets/pullfolio-icon.svg", "/assets/binder-charcoal.webp", "/assets/binder-page.webp"}:
+    if url_path in {"/assets/pullfolio-logo.svg", "/assets/pullfolio-icon.svg", "/assets/binder-charcoal.webp", "/assets/binder-page.webp",
+                    "/assets/icon-32.png", "/assets/icon-180.png", "/assets/icon-192.png", "/assets/icon-512.png", "/assets/share.png",
+                    "/manifest.webmanifest", "/404.html"}:
         return SEARCH / url_path.lstrip("/")
     if re.fullmatch(r"/assets/markets/[a-z]+\.png", url_path):
         return SEARCH / url_path.lstrip("/")

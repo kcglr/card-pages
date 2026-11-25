@@ -36,6 +36,36 @@ class LocalServerTests(unittest.TestCase):
                 self.assertTrue((local_server.SEARCH / name).is_file())
                 self.assertIn('"' + name + '"', build)
 
+    def test_every_built_file_exists_and_is_served(self):
+        # Everything build_site.py copies to Pages (the manifest, the icons,
+        # the 404 page and the share picture too) is a real file, and this
+        # PC's server hands out the same one.
+        import ast
+        build = (local_server.SEARCH / "build_site.py").read_text(encoding="utf-8")
+        tree = ast.parse(build)
+        names = next(ast.literal_eval(node.value) for node in tree.body
+                     if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "APP_FILES")
+        self.assertIn("manifest.webmanifest", names)
+        self.assertIn("404.html", names)
+        for name in names:
+            with self.subTest(name=name):
+                self.assertTrue((local_server.SEARCH / name).is_file())
+                self.assertEqual(local_server.static_path("/" + name), local_server.SEARCH / name)
+
+    def test_the_page_links_only_to_files_that_are_built(self):
+        # The manifest, the touch icon and the manifest's own icons.
+        import json
+        import re
+        page = (local_server.SEARCH / "index.html").read_text(encoding="utf-8")
+        build = (local_server.SEARCH / "build_site.py").read_text(encoding="utf-8")
+        linked = re.findall(r'<link rel="(?:manifest|apple-touch-icon|icon)" href="([^"?]+)', page)
+        self.assertIn("manifest.webmanifest", linked)
+        manifest = json.loads((local_server.SEARCH / "manifest.webmanifest").read_text(encoding="utf-8"))
+        for name in linked + [icon["src"] for icon in manifest["icons"]] + ["assets/share.png"]:
+            with self.subTest(name=name):
+                self.assertIn('"' + name + '"', build)
+        self.assertIn("/assets/share.png", page)
+
     def test_invalid_catalog_path_never_fetches(self):
         with patch("local_server.urllib.request.urlopen") as fetch:
             for name in ("../index.json", "https://example.com/index.json", "1-a.json/other", "_etags.json"):

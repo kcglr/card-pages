@@ -323,6 +323,65 @@ They are The Pokémon Company's card art, used, like the card scans, only to
 show the cards themselves. `build_site.py` and `local_server.py` include
 them.
 
+## Finish: motion, touch and type (r19)
+
+One pass over the whole site on 2026-11-25. The look didn't change; how it
+moves and answers did. The rules, for anything added later:
+
+- **One set of curves and times.** `theme.css` starts with `--ease-out`
+  (settles), `--ease-in-out` (goes from A to B), `--ease-spring` (a small
+  overshoot, for stickers and toasts) and `--t-fast` .12s, `--t-base` .2s,
+  `--t-slow` .36s. New motion uses these.
+- **Every control answers.** They share one transition. Pressing a button with
+  a hard shadow pushes it into the shadow, a flat one gives a little
+  (`scale(.95)`), a row darkens. The rules are in the "finish" block near
+  the end of `theme.css`.
+- **Hover only where a pointer can hover.** Every `:hover` rule sits inside
+  `@media (hover: hover)`. On a phone a tapped control used to keep its hover
+  look, and a tapped card stayed lifted, until the next tap. Write new hover
+  rules the same way; keyboard focus styles stay outside.
+- **Focus.** A control with an ink edge gets a yellow halo. One without gets
+  the `--focus` ring: ink on the desk and on cream cards, yellow on the dark
+  desk. No browser blue.
+- **Arriving softly.** The pitch and the binder rise in on the cover. A binder
+  that was just opened gets `is-entering` on `#result` (`paintResult(true)`
+  in `app.js`): header, summary and toolbar rise in turn, and the pages only
+  fade, because they hold the 3D page turns. A scan still loading fades in over
+  the card's back (`softImages()` in `binder.js`); one already loaded shows
+  at once, so a turned page never blinks. A price that has just arrived is
+  pressed on like a sticker (`.pk-price.is-new`). My binder's total counts to
+  a new amount (`tweenTotal()` in `collection.js`), and its drawer unfolds
+  once when opened (`.mine-shelf.is-fresh`).
+- **Sheets follow the finger.** On a phone the Filters sheet and the card's
+  file can be pulled down by their top edge (`dragToClose()` in `app.js`,
+  through `--drag`). A good pull or a quick flick closes; otherwise the sheet
+  settles back. Escape and the close buttons are unchanged.
+- **The shelf and a click.** The set and variant shelf now closes on the
+  click, not the press. Closing on the press moved the binder up under the
+  pointer, so a click on a card landed on nothing. Escape closes an open shelf
+  from anywhere (Safari doesn't focus a clicked button).
+- **The top bar keeps one row** at every width from 320 px, in both
+  languages, with the account button or without. The breakpoints are listed
+  in the comment above them in `theme.css`.
+- **No jump when the font arrives.** `theme.css` starts with stand-in faces:
+  the system's own Segoe UI or Arial, resized to take the room Bricolage
+  Grotesque takes, with separate sizes for big headlines (`--font-heading`,
+  `--font-display`). Before, the cover's headline re-wrapped and the page
+  below it moved 34 px on a first visit.
+- **Small things.** Headings break into even lines (`text-wrap: balance`).
+  Four price sites sit two by two on a phone. Fields are 16 px on touch
+  screens, so iOS doesn't zoom the page. "How prices work" opens smoothly where
+  the browser can animate to an unknown height.
+- **The wrapper.** `manifest.webmanifest`, home-screen icons
+  (`assets/icon-180.png`, `-192`, `-512`), the picture a shared link shows
+  (`assets/share.png`, drawn from the logo alone) and `404.html`, the page
+  GitHub Pages serves for a wrong address. `index.html` names the address
+  `https://kcglr.github.io/card-pages/` in its canonical and share tags;
+  change those if the site moves to its own domain.
+
+Reduced-motion settings turn off every one of these movements. Checked in
+Chrome, Firefox and WebKit at phone and desktop size, light and dark.
+
 ## Scheduled publisher follow-up
 
 On 2026-11-16, the existing scheduled `update live card search` job (commit
