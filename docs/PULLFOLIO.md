@@ -382,6 +382,80 @@ moves and answers did. The rules, for anything added later:
 Reduced-motion settings turn off every one of these movements. Checked in
 Chrome, Firefox and WebKit at phone and desktop size, light and dark.
 
+### r20: a smooth pull-out, charts you can read, a quieter account
+
+**When things update** (asked on 2026-11-25): prices once a day at 21:30 UTC
+(00:30 Istanbul), after TCGCSV's own daily update (`prices.yml`); the card
+list, pictures, links, details and the weekly price history every Monday at
+02:00 UTC (05:00 Istanbul) (`catalog.yml`); the lira rate each time the page
+loads. A binder's prices are fetched when it opens, once per visit to the
+page. Each day's file holds the day before's TCGplayer market prices (the
+footer names the date). GitHub starts scheduled jobs late: in the week before
+2026-11-25 the daily prices landed between 01:30 and 05:30 UTC (04:30 to
+08:30 Istanbul) and the Monday refresh at 10:00 UTC.
+
+**Pulling a card out.** Measured with Chrome's trace and the processor slowed
+four times (a stand-in for a mid-range phone): the pull dropped 53 of about
+300 frames on a phone-sized window and 40 on a desktop one, with about 480 to
+610 repaints. After the changes it drops 1 to 3, with about 150 to 220
+(putting the card back went from 4 and 13 dropped frames to 0 and 1). What
+cost frames, and the rule that replaced it:
+
+- *The flying card animated its shadow.* A shadow is repainted on every
+  frame, on the main thread. The flight is now a transform alone; the shadow
+  is drawn once with the card's layer (`.card-fly`).
+- *Pieces animating inside a panel that is itself moving.* The card file slid
+  in while its three sections and the sprite on its edge each ran their own
+  animation inside it; together they made the browser repaint the panel on
+  every frame. The file now comes in as one panel. Don't nest entrance
+  animations inside an element that is animating.
+- *The card's hover transition fought the lift.* Two movements of one
+  element's transform keep both off the compositor. A pocket being lifted
+  drops its transitions (`.pocket.is-lifting`).
+- *Gradients repainted to move them.* The foil shine swept by animating
+  `background-position`, and the light followed the pointer by redrawing a
+  gradient. Both are now sheets bigger than the card that slide under its
+  rounded edge (`translate`/`transform`), which costs nothing to draw. The
+  waiting bars in the card's facts pulse (opacity) instead of sweeping.
+- *The blurred backdrop.* Blurring the whole window behind a moving card and
+  its file was the most the graphics chip did per frame. The backdrop dims at
+  once and goes soft only when the card has landed (`settleSheet()` in
+  `app.js` adds `is-settled`). On a phone the file covers the window, so
+  there is no blur layer at all.
+- *The sharper scan.* It used to replace the small picture whenever it
+  arrived, often mid-flight. It is decoded first and swapped in after the
+  card has landed.
+- The shadow no longer follows the pointer while the card is tilted (a
+  blurred shadow repainted on every move); it deepens once.
+
+Picture and download sizes were checked and left alone: scans are 360 px wide
+and about 37 KB each, and the pages ahead are fetched at low priority.
+
+**Charts you can read** (`chartHtml()` and "reading a chart" in
+`collection.js`). My binder's Value over time and the card file's Price
+history share one chart:
+
+- Pointing at it, tapping or sliding a finger on it, or pressing the arrow
+  keys on it (it is a slider to a screen reader) shows a dashed line, a dot
+  and a small card with the day, the value, what was paid and the gain or
+  change. Home and End go to the ends; Escape puts the reader away.
+- The scale fits what is drawn instead of starting at $0, so a move from
+  $480 to $640 fills the frame. Paid is drawn only when something was paid.
+- Under it: where the stretch started, its lowest and highest days, and the
+  change over it.
+
+**The summary's trend.** Beside Paid and Gain/loss: a small line of the last
+30 days and the change (`trendHtml()`). It opens Value over time at 30 days.
+The market prices behind it are fetched when My binder opens if it holds up
+to 24 different Pokémon (one file each); a bigger binder gets it once History
+or Movers has been opened.
+
+**The account.** The top bar's picture sits in a plain ring; open or in
+keyboard focus it gets a second ring, the same width all round, in the page's
+ink (the yellow halo with a shadow off to one side is gone). Its menu has
+three parts: who you are with how saving is going as one line under the name;
+Sign out and Sync with GitHub; and, apart and small, Delete my data.
+
 ## Scheduled publisher follow-up
 
 On 2026-11-16, the existing scheduled `update live card search` job (commit
