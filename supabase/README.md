@@ -8,8 +8,8 @@ the browser with `search/collection-supabase.js`. There is no server of ours.
 **Status (2026-11-17):** the project exists
 (`https://jdorbiqrfeuoeaekowkw.supabase.co`, Free plan). Its URL and
 publishable key are in `search/account.js`. The page side is built: sign-in,
-the account panel in My binder and "Delete my data". It shows only after
-`?accounts=1` is opened. Still to do in the dashboard: parts 2, 3 and 5
+the account panel in My binder and "Delete my data". Since r21
+(2026-11-26) it shows on every device. Still to do in the dashboard: parts 2, 3 and 5
 below. **Run `schema.sql` again after every change to it.** The latest change
 added the deletion mark and `ping()`.
 
@@ -249,9 +249,10 @@ two browsers. B's binder must never show A's cards.
 
 - **Only to save.** Searching and flipping through binders never needs an
   account. My binder works without one, as before, kept in this browser.
-  For now accounts show only after `?accounts=1` is opened once on a device
-  (or while signed in). `?accounts=0` hides them again, and the page is then
-  exactly as before.
+  Accounts show on every device (since r21; until then only after
+  `?accounts=1` was opened once on a device). `?accounts=0` hides them on
+  that device, remembered, and the page is then exactly as before;
+  `?accounts=1` shows them again. While signed in they always show.
 - **Where it is.** A "Sign in" button in the top bar, between My binder and
   EN/TR. Once signed in, it shows your Google picture (or your initial) with
   a dot for how saving is going: green saved, amber saving, red not saved,
@@ -390,8 +391,13 @@ sign-in module for a fresh one and tries once more.
 - **The two-account test the real way**, with two Google accounts in two
   browsers.
 - **Deleting the sign-in itself:** a small server-side function, as above.
-- **Before opening accounts to everyone:** move Google out of Testing, and
-  drop the `?accounts=1` gate.
+- **Move Google out of Testing.** The `?accounts=1` gate is gone (r21), so
+  everyone sees Sign in, but while Google is in Testing only the test users
+  (part 3) can sign in; anyone else gets Google's "Access blocked" page.
+  Either add each person as a test user (up to 100) or publish the app on
+  Google's OAuth consent screen (Audience, Publish app). The console says
+  whether publishing needs a review; asking only for email and profile
+  usually doesn't.
 
 ## Using the client
 

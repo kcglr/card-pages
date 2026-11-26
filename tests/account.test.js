@@ -277,32 +277,48 @@ test('Sign out ends the session here; signing out everywhere ends every device\'
   assert.equal(b.acc.signedIn(), false);
 });
 
-test('accounts show only after ?accounts=1, on this device, until ?accounts=0', () => {
+test('accounts show on every device, until ?accounts=0 hides them there, and ?accounts=1 shows them again', () => {
   const auth = fakeAuth();
   const store = storage();
   const at = q => account(auth, { storage: store, location: place('https://kcglr.github.io/card-pages/' + q) }).acc.enabled();
-  assert.equal(at(''), false);
-  assert.equal(at('?accounts=1'), true);
-  assert.equal(at('?lang=tr'), true, 'remembered');
+  assert.equal(at(''), true, 'a device that never opened either');
   assert.equal(at('?accounts=0'), false);
-  assert.equal(at(''), false);
+  assert.equal(at('?lang=tr'), false, 'remembered');
+  assert.equal(at('?accounts=1'), true);
+  assert.equal(at(''), true);
+  assert.equal(store.m.has('pullfolio.accounts'), false, '?accounts=1 leaves nothing behind');
+  // A device that opened ?accounts=1 while they were hidden by default kept a 1.
+  store.m.set('pullfolio.accounts', '1');
+  assert.equal(at(''), true);
 });
 
-test('?accounts=1 typed after the "#" counts too, and moves in front of it', () => {
+test('hidden with ?accounts=0, they still show while signed in', async () => {
+  const auth = fakeAuth();
+  const store = storage();
+  const tab = storage();
+  const out = account(auth, { storage: store, tab, location: place('https://kcglr.github.io/card-pages/?accounts=0') });
+  assert.equal(out.acc.enabled(), false);
+  await out.acc.signIn();
+  const page = account(auth, { storage: store, tab, location: place(auth.consent(out.loc.assigned, 'c')) });
+  assert.equal(await page.acc.finish(), 'in');
+  assert.equal(page.acc.enabled(), true);
+});
+
+test('?accounts=0 typed after the "#" counts too, and moves in front of it', () => {
   const auth = fakeAuth();
   const store = storage();
   const open = q => account(auth, { storage: store, location: place('https://kcglr.github.io/card-pages/' + q) });
-  let a = open('#my-binder?accounts=1');
-  assert.equal(a.acc.enabled(), true);
-  assert.equal(a.hist.url, '/card-pages/?accounts=1#my-binder', 'the page still finds #my-binder');
+  let a = open('#my-binder?accounts=0');
+  assert.equal(a.acc.enabled(), false);
+  assert.equal(a.hist.url, '/card-pages/?accounts=0#my-binder', 'the page still finds #my-binder');
   a = open('?lang=tr#my-binder');
-  assert.equal(a.acc.enabled(), true, 'remembered');
+  assert.equal(a.acc.enabled(), false, 'remembered');
   assert.equal(a.hist.url, undefined, 'an address without it is left alone');
-  a = open('?lang=tr&accounts=1#134-vaporeon?x=2&accounts=0');
-  assert.equal(a.acc.enabled(), false, 'the one after the "#" was typed last');
-  assert.equal(a.hist.url, '/card-pages/?lang=tr&accounts=0#134-vaporeon?x=2');
-  a = open('#my-binder?accounts=1');
-  assert.equal(a.acc.enabled(), true);
+  a = open('?lang=tr&accounts=0#134-vaporeon?x=2&accounts=1');
+  assert.equal(a.acc.enabled(), true, 'the one after the "#" was typed last');
+  assert.equal(a.hist.url, '/card-pages/?lang=tr&accounts=1#134-vaporeon?x=2');
+  a = open('#my-binder?accounts=0');
+  assert.equal(a.acc.enabled(), false);
 });
 
 test('the versions a device last synced are kept per account, a few accounts at most', () => {
@@ -360,7 +376,7 @@ test('in a private window that refuses storage, signing in still works for this 
   const auth = fakeAuth();
   const tab = storage();
   const out = account(auth, { storage: storage(true), tab });
-  assert.equal(out.acc.enabled(), false);
+  assert.equal(out.acc.enabled(), true, 'nothing remembered: accounts show');
   await out.acc.signIn();
   const page = account(auth, { storage: storage(true), tab, location: place(auth.consent(out.loc.assigned, 'c')) });
   assert.equal(await page.acc.finish(), 'in');

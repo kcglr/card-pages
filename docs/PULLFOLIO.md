@@ -456,6 +456,20 @@ ink (the yellow halo with a shadow off to one side is gone). Its menu has
 three parts: who you are with how saving is going as one line under the name;
 Sign out and Sync with GitHub; and, apart and small, Delete my data.
 
+### r21: Sign in on every device
+
+Until r21 the Sign in button showed only on a device that had opened the
+site once with `?accounts=1`, and the user's phone had never done that
+(2026-11-26: "on phone there is still no sign in selection with google").
+The user chose to show it everywhere. `enabled()` in `search/account.js` now
+answers yes unless this device opened `?accounts=0`, which still hides
+accounts there (remembered; `?accounts=1` shows them again). A device that
+kept the old "1" just shows them, and while signed in they always show.
+
+Google sign-in is still in Testing, so only its test users can sign in;
+anyone else gets Google's "Access blocked" page until the app is published
+(supabase/README.md, "Still to do").
+
 ## Scheduled publisher follow-up
 
 On 2026-11-16, the existing scheduled `update live card search` job (commit

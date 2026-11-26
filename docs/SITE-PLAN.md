@@ -329,7 +329,8 @@ history is finished first.
   `save_binder()`.
 - The Supabase client in `collection-sync.js`, and Google sign-in.
 - Stop syncing the saved daily prices, once the market price chart is live.
-- The account panel, shown only with `?accounts=1` on the current site.
+- The account panel: at first shown only with `?accounts=1` on the current
+  site, on every device since r21.
 - Tests against a stand-in, like the GitHub sync tests, plus the two-account
   check against the real project.
 
