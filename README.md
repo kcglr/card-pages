@@ -7,7 +7,8 @@ you own in My binder.
 
 - Live site: https://kcglr.github.io/card-pages/ (built output, repo
   kcglr/card-pages)
-- Source: this repo (kcglr/card-pages-project, private)
+- Source: this folder, the `source` branch of the same repo, kcglr/card-pages
+  (public; the site is its `main` branch)
 - The name will change before a public launch; see
   [docs/NAME-OPTIONS.md](docs/NAME-OPTIONS.md).
 
@@ -34,13 +35,13 @@ Run the tests with:
 | `supabase/` | the accounts table and save rules (not wired in yet) |
 | `design/` | the logo sources (`logo-font/`, `logo-pixel/`) and small previews of rejected designs (`archive/`) |
 | `docs/` | how the site works and the plans |
-| `.github/workflows/catalog.yml` | the weekly job that rebuilds and publishes the card data |
+| `.github/workflows/` | the weekly catalog, daily prices and Supabase keep-alive jobs (masters; they run from the site's `main`) |
 | `cache/` | downloads and the `pages-repo` clone used for releases (not in git) |
 
 ## Publishing
 
 The weekly job publishes `data/`, `links/`, `details/` and `history/` to the
-live site every Monday at 05:00 Istanbul time. App releases go through the
+live site every Monday at 05:00 Istanbul time, and the daily job `prices/`. App releases go through the
 `cache/pages-repo` clone of kcglr/card-pages: pull first, copy the changed
 files in, raise the `?v=` numbers in `index.html`, then commit and push.
 [docs/PULLFOLIO.md](docs/PULLFOLIO.md) has the full story, the data sources

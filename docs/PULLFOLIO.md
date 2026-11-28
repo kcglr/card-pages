@@ -546,6 +546,28 @@ releases go through `cache/pages-repo` as above. The root `publish.sh`,
 `render.py`, `masterset.py`, `sample/` and `sample_single/` (the old CardGrid
 pages) went at the same time; they are in the git history.
 
+### One repo (2026-11-28)
+
+The private source repo, kcglr/card-pages-project, was deleted on
+2026-11-27, and everything now lives in the public **kcglr/card-pages**:
+
+- **`main`** is the site, as before. GitHub Pages serves it, and the
+  scheduled jobs run from its `.github/workflows/` (GitHub runs schedules
+  only on the default branch).
+- **`source`** is this folder, with its whole history. Locally, `main` here
+  pushes to `source` there (`remote.origin.push`). The site branch is still
+  `cache/pages-repo`.
+- **The jobs** (`catalog.yml`, `prices.yml`, `keepalive.yml`) check the
+  source out from `source` and the site from `main`. They push data with the
+  run's own token (`contents: write`), so `PAGES_TOKEN` is no longer needed.
+- **Their master copies** stay in this folder's `.github/workflows/`.
+  `search/build_site.py` copies them to the site with the app files, so an
+  app release also carries a changed job.
+
+The source is public now. It holds no secret: only the Supabase project's
+publishable key, which the page has anyway. Never commit a secret key or a
+token here.
+
 ## Collectr prices
 
 Current Collectr entries open the corresponding product page. Numeric prices

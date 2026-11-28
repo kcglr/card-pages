@@ -2,6 +2,8 @@
 # A free project pauses after a week without use, and then My binder can't
 # save to accounts until someone restores it in the dashboard. One tiny
 # request a day keeps it in use, even in a week nobody opens the site.
+# It runs from kcglr/card-pages's main (its master is in the source; see
+# catalog.yml).
 #
 # It calls ping() (supabase/schema.sql, part 5b), which touches no table,
 # with only the project's public (publishable) key. That key is in the page

@@ -1,7 +1,11 @@
 # Weekly catalog refresh for Pullfolio.
 # Builds the card list, then links/, details/, history/ and prices/, and pushes
-# ONLY those data folders to kcglr/card-pages. App code (index.html, *.js,
+# ONLY those data folders to the site (main). App code (index.html, *.js,
 # *.css, assets/) is never touched.
+#
+# Everything lives in kcglr/card-pages: the site on main, the source on the
+# branch "source". This file's master is in the source; search/build_site.py
+# copies it to main, where GitHub runs it (schedules run only on main).
 #
 # The card list comes from PokéCottage's master sets (search/build_index.py),
 # as it did up to r13.5 and again since 2026-11-17: the site is a
@@ -9,8 +13,7 @@
 # TCGCSV (search/build_catalog.py) stays as a standby: run this by hand with
 # catalog = own to build it instead (docs/OWN-CATALOG-SWITCH.md).
 #
-# Needs the repo secret PAGES_TOKEN: a fine-grained PAT with
-# Contents: Read and write on kcglr/card-pages only.
+# No secret: it pushes with the run's own token (contents: write).
 # Daily prices between these runs come from prices.yml.
 name: Weekly catalog refresh
 
@@ -41,6 +44,9 @@ concurrency:
   group: catalog
   cancel-in-progress: false
 
+permissions:
+  contents: write
+
 env:
   # The scheduled run has no inputs: it builds PokéCottage's list.
   CATALOG: ${{ inputs.catalog || 'pokecottage' }}
@@ -50,13 +56,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the source
+        uses: actions/checkout@v4
+        with:
+          ref: source
 
       - name: Check out the live site
         uses: actions/checkout@v4
         with:
-          repository: kcglr/card-pages
-          token: ${{ secrets.PAGES_TOKEN }}
+          ref: main
           path: site
           fetch-depth: 0
 

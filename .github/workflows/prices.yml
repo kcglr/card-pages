@@ -1,9 +1,10 @@
 # Daily TCGplayer prices for Pullfolio.
 # One TCGCSV archive a day (search/build_prices.py, through the source adapter
 # in search/price_sources.py) becomes prices/<key>.json
-# for every Pokémon in the live site's data/, pushed to kcglr/card-pages.
+# for every Pokémon in the live site's data/, pushed to the site (main).
 # Nothing else in the site is touched.
-# Needs the repo secret PAGES_TOKEN (the same as catalog.yml).
+# Runs from kcglr/card-pages's main with the source from the branch "source"
+# (see catalog.yml); no secret, it pushes with the run's own token.
 name: Daily prices
 
 on:
@@ -21,18 +22,23 @@ concurrency:
   group: catalog
   cancel-in-progress: false
 
+permissions:
+  contents: write
+
 jobs:
   prices:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out the source
+        uses: actions/checkout@v4
+        with:
+          ref: source
 
       - name: Check out the live site
         uses: actions/checkout@v4
         with:
-          repository: kcglr/card-pages
-          token: ${{ secrets.PAGES_TOKEN }}
+          ref: main
           path: site
 
       - uses: actions/setup-python@v5

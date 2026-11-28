@@ -5,8 +5,8 @@ folder, next to the data search/build_catalog.py writes there.
     python search/build_site.py                  # into search/dist
     python search/build_site.py --out some/folder
 
-App releases go through a clone of kcglr/card-pages (docs/PULLFOLIO.md); the
-weekly catalog Action publishes only the data folders. local_server.py serves
+App releases go through a clone of kcglr/card-pages's main (docs/PULLFOLIO.md);
+the weekly catalog Action publishes only the data folders. local_server.py serves
 these files straight from search/.
 """
 from __future__ import annotations
@@ -41,12 +41,21 @@ APP_FILES = (
 )
 
 
+# The scheduled jobs. They run from the site's main branch (GitHub runs
+# schedules only there) and check the source out from the branch "source".
+WORKFLOWS = (".github/workflows/catalog.yml", ".github/workflows/prices.yml", ".github/workflows/keepalive.yml")
+
+
 def copy_app(out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     for name in APP_FILES:
         dest = out_dir / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes((HERE / name).read_bytes())
+    for name in WORKFLOWS:
+        dest = out_dir / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes((HERE.parent / name).read_bytes())
     (out_dir / ".nojekyll").write_text("", encoding="utf-8")
 
 
