@@ -470,6 +470,42 @@ Google sign-in is still in Testing, so only its test users can sign in;
 anyone else gets Google's "Access blocked" page until the app is published
 (supabase/README.md, "Still to do").
 
+### r22: Scan a card
+
+On 2026-11-28 the user asked for a card scan ("can we add a card scan or
+no", then "sure"). A camera button in the cover's search box (it takes the
+magnifier's place, and the placeholder is a touch smaller, so "Type a
+Pokémon…" still fits from 390 px up) and a "Scan a card" button at the top
+of My binder open a sheet. It shows the back camera with a card-shaped
+frame. A tap on the shutter reads the card in the frame; "Use a photo" reads
+a picture instead, which is also the fallback when there is no camera or it
+was refused. Closing the sheet stops the camera and, once its current step
+is done, the reader.
+
+- **Reading happens on the device.** `search/scan.js` loads tesseract.js
+  7.0.0 the first time a card is read (about 7 MB, then kept by the browser).
+  It is vendored in `search/vendor/tesseract/` with its licences and an
+  update note in `NOTICE.txt`. The picture never leaves the phone.
+- **Name and number.** `search/scan-core.js` (pure, tested in
+  `tests/scan-core.test.js`) picks the Pokémon's name from the words at the
+  top, the biggest word that is a catalog name, allowing one misread letter
+  (two in a long name, if the first is right) and suffixes like V, ex or
+  VMAX. It then picks the number from the bottom
+  strip: 025/165, 4/102, TG12/TG30, promos like SVP 052, and numbers whose
+  slash was lost or read as a 1. The strip is tried a few ways (grey, a
+  negative for white type, the left part alone) until a number the catalog
+  has for that Pokémon turns up. A short number the catalog doesn't know
+  ("1/95" from the copyright line) is left out, so the field asks for the
+  number instead of offering the wrong cards.
+- **What it offers.** The printings that fit come up as cards with art, set,
+  number, language and variant. One tap adds a copy, with the usual Undo
+  toast, and the card then says how many are in the binder. Name and number
+  stay editable (with name suggestions), so a misread is fixed by typing.
+- **Limits.** Light and glare on foils matter. Japanese
+  and Chinese names are not read (the number still is). Lookalike variants
+  (reverse holo, stamps) cannot be told apart from a photo, so every
+  variant with that number is offered.
+
 ## Scheduled publisher follow-up
 
 On 2026-11-16, the existing scheduled `update live card search` job (commit

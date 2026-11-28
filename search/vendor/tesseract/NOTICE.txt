@@ -1,0 +1,19 @@
+The text reader behind "Scan a card" (search/scan.js), copied unchanged from
+the npm registry on 2026-11-28 so the site serves it itself:
+
+- tesseract.min.js, worker.min.js: tesseract.js 7.0.0
+  https://github.com/naptha/tesseract.js  (Apache License 2.0, see LICENSE)
+  worker.min.js also bundles: buffer and ieee754 by Feross Aboukhadijeh (MIT,
+  BSD-3-Clause), regenerator-runtime by Facebook, Inc. (MIT) and zlib.js by
+  imaya (MIT).
+- core/tesseract-core-lstm.wasm.js, core/tesseract-core-simd-lstm.wasm.js,
+  core/tesseract-core-relaxedsimd-lstm.wasm.js: tesseract.js-core 7.0.0,
+  Tesseract OCR built for the browser
+  https://github.com/naptha/tesseract.js-core  (Apache License 2.0, see LICENSE)
+  The worker picks one of the three for the browser it runs in.
+- lang/eng.traineddata.gz: @tesseract.js-data/eng 1.0.0, 4.0.0_best_int
+  https://github.com/naptha/tessdata  (package: MIT; the Tesseract
+  traineddata itself: Apache License 2.0)
+
+To update: take the same files from newer versions of these three packages
+and bump scan.js's READER_V so phones fetch them again.

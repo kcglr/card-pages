@@ -91,6 +91,11 @@ def static_path(url_path: str) -> Path | None:
         return SEARCH / url_path.lstrip("/")
     if re.fullmatch(r"/assets/backs/[a-z-]+\.webp", url_path):
         return SEARCH / url_path.lstrip("/")
+    if url_path in {"/scan-core.js", "/scan.js"}:
+        return SEARCH / url_path.lstrip("/")
+    if re.fullmatch(r"/vendor/tesseract/(?:(?:tesseract|worker)\.min\.js|core/tesseract-core-(?:relaxedsimd-|simd-)?lstm\.wasm\.js|"
+                    r"lang/eng\.traineddata\.gz|LICENSE|NOTICE\.txt)", url_path):
+        return SEARCH / url_path.lstrip("/")
     if re.fullmatch(r"/(links|details|prices)/\d+-[a-z0-9-]+\.json", url_path):
         return SEARCH / "dist" / url_path.lstrip("/")
     return None

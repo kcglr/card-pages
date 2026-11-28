@@ -30,6 +30,14 @@ APP_FILES = (
     "assets/markets/tcgplayer.png", "assets/markets/ebay.png", "assets/markets/pricecharting.png",
     "assets/markets/cardmarket.png", "assets/markets/collectr.png",
     "assets/backs/en.webp", "assets/backs/jp.webp", "assets/backs/jp-old.webp",
+    # "Scan a card": scan-core.js reads the text, scan.js is the camera sheet,
+    # and the text reader (tesseract.js) loads from here the first time a
+    # card is scanned, never with the page.
+    "scan-core.js", "scan.js",
+    "vendor/tesseract/tesseract.min.js", "vendor/tesseract/worker.min.js",
+    "vendor/tesseract/core/tesseract-core-lstm.wasm.js", "vendor/tesseract/core/tesseract-core-simd-lstm.wasm.js",
+    "vendor/tesseract/core/tesseract-core-relaxedsimd-lstm.wasm.js",
+    "vendor/tesseract/lang/eng.traineddata.gz", "vendor/tesseract/LICENSE", "vendor/tesseract/NOTICE.txt",
 )
 
 

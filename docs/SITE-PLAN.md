@@ -304,6 +304,9 @@ public sign-ups.**
   service may change.
 - **No ad trackers.** The site stores only what it needs, so it needs no
   cookie banner. If analytics are ever added, use a cookieless one.
+- **Scan a card (r22) keeps the picture on the device.** The camera picture
+  is read in the browser and never uploaded. The privacy notice can say the
+  camera is used only for this, on the visitor's tap, and nothing is sent.
 
 ## 6. Security
 
@@ -317,7 +320,8 @@ public sign-ups.**
 - **Backups:** Pro keeps daily backups. While testing, a weekly export is
   enough.
 - **A Content Security Policy** on the new domain: scripts only from the site
-  and the pinned CDN.
+  and the pinned CDN. Scan a card's reader (search/vendor/tesseract) also
+  needs `worker-src 'self'` and `'wasm-unsafe-eval'` in script-src.
 
 ## 7. Phases
 

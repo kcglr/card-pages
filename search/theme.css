@@ -2783,3 +2783,265 @@ button, summary, .chip, .cover-list li { -webkit-user-select: none; user-select:
   @media (hover: hover) { .site:hover { transform: none; } }
   .overlay.is-closing { transition: none; }
 }
+
+/* ---- "Scan a card" (scan.js) ----
+   The camera button on the cover's label and on My binder's header, and the
+   sheet it opens: the camera with a card-shaped frame, then the printings
+   that fit what was read. Light in both themes, like the card's file. The
+   buttons show only once scan.js is on the page (html.can-scan). */
+html:not(.can-scan) .cover-scan, html:not(.can-scan) .mine-scan { display: none; }
+.cover-scan {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: max(34px, 10.5cqw);
+  height: max(36px, 10.5cqw);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #66584b;
+  cursor: pointer;
+  transition: color var(--t-fast) ease, background-color var(--t-fast) ease;
+}
+.cover-scan svg { width: 62%; height: 62%; }
+/* With the camera in the box the magnifier goes (the camera and the arrow
+   already say it's a search) and the placeholder is a touch smaller, so
+   "Type a Pokémon…" still fits where it did before. */
+html.can-scan .cover-search-icon { display: none; }
+html.can-scan .cover-input::placeholder { font-size: .88em; }
+.cover-scan:focus-visible { color: #c8302a; background: #fff1a6; outline: none; }
+@media (hover: hover) { .cover-scan:hover { color: #c8302a; background: #fff1a6; } }
+.cover-scan:active { background: #ffe57a; }
+.mine-scan {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 18px 0 14px;
+  border: 2px solid var(--edge);
+  border-radius: 999px;
+  background: var(--sticker);
+  color: #1f1a16;
+  font: 800 14px/1 var(--font);
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--edge-shadow);
+  transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
+}
+.mine-scan .scan-icon { width: 20px; height: 20px; }
+@media (hover: hover) { .mine-scan:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--edge-shadow); } }
+.mine-scan:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--edge-shadow); }
+.mine-scan:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+@media (max-width: 599.98px) {
+  .result-header.is-mine { flex-wrap: wrap; row-gap: 12px; }
+  .result-header.is-mine .mine-scan { margin-left: 0; }
+}
+
+body.is-scanning { overflow: hidden; }
+.scan { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-end; justify-content: center; }
+.scan[hidden] { display: none; }
+.scan-backdrop { position: absolute; inset: 0; background: rgba(24, 16, 10, .66); opacity: 0; transition: opacity .28s ease; }
+.scan.is-open .scan-backdrop { opacity: 1; }
+.scan-panel {
+  --text: #1f1a16;
+  --muted: #66584b;
+  --line: #d3c4aa;
+  --edge: #1f1a16;
+  --field: #fffdf8;
+  --focus: #1f1a16;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 96vh;
+  max-height: 96dvh;
+  border: 2px solid #1f1a16;
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: #fbf7ef;
+  color: #1f1a16;
+  font-family: var(--font);
+  transform: translateY(100%);
+  transition: transform .34s var(--ease-out);
+}
+.scan.is-open .scan-panel { transform: none; }
+.scan-panel:focus { outline: none; }
+@media (min-width: 600px) {
+  .scan { align-items: center; padding: 24px; }
+  .scan-panel { width: min(500px, 100%); max-height: min(860px, 100%); border-bottom: 2px solid #1f1a16; border-radius: 14px; box-shadow: 6px 6px 0 rgba(0, 0, 0, .5); transform: translateY(16px) scale(.98); opacity: 0; transition: transform .3s var(--ease-out), opacity .2s ease; }
+  .scan.is-open .scan-panel { transform: none; opacity: 1; }
+}
+.scan-head { display: flex; align-items: center; gap: 8px; padding: 12px 8px 10px 18px; border-bottom: 2px dashed #d3c4aa; }
+.scan-title { flex: 1; margin: 0; font-size: 21px; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; }
+.scan-x { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: #66584b; font: 700 26px/1 var(--font); cursor: pointer; }
+.scan-x:focus-visible { color: #c8302a; background: #fff1a6; outline: none; }
+@media (hover: hover) { .scan-x:hover { color: #c8302a; background: #fff1a6; } }
+.scan-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px)); }
+
+/* The camera, or the shot while it's read. */
+.scan-stage {
+  position: relative;
+  height: min(60vh, 540px);
+  height: min(60dvh, 540px);
+  min-height: 260px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #121211;
+  isolation: isolate;
+}
+.scan-video, .scan-still { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scan-video { object-fit: cover; }
+.scan-still { display: none; object-fit: contain; }
+.scan[data-step="reading"] .scan-still, .scan[data-step="found"] .scan-still { display: block; }
+.scan:not([data-step="camera"]) .scan-video { display: none; }
+.scan-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-radius: 4.6% / 3.3%;
+  box-shadow: 0 0 0 2px rgba(251, 247, 239, .5), 0 0 0 100vmax rgba(10, 8, 6, .42);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.scan-frame i { position: absolute; width: 22%; height: 16%; border: 0 solid var(--sticker); }
+.scan-frame i:nth-child(1) { top: -3px; left: -3px; border-width: 5px 0 0 5px; border-top-left-radius: 14px; }
+.scan-frame i:nth-child(2) { top: -3px; right: -3px; border-width: 5px 5px 0 0; border-top-right-radius: 14px; }
+.scan-frame i:nth-child(3) { bottom: -3px; left: -3px; border-width: 0 0 5px 5px; border-bottom-left-radius: 14px; }
+.scan-frame i:nth-child(4) { right: -3px; bottom: -3px; border-width: 0 5px 5px 0; border-bottom-right-radius: 14px; }
+.scan:not([data-step="camera"]) .scan-frame { display: none; }
+.scan-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(18, 18, 17, .78);
+  color: #fbf7ef;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
+  transform: translateX(-50%);
+}
+.scan-hint[hidden] { display: none; }
+.scan[data-step="nocam"] .scan-stage { display: grid; place-items: center; height: auto; min-height: 200px; padding: 28px 22px; border: 2px dashed #d3c4aa; background: #efe7d7; }
+.scan[data-step="nocam"] .scan-hint { position: static; max-width: 32em; padding: 0; border-radius: 0; background: none; color: #3a2f26; font-size: 15px; font-weight: 650; line-height: 1.45; transform: none; }
+.scan-sweep { position: absolute; inset: 0; display: none; pointer-events: none; }
+.scan[data-step="reading"] .scan-sweep { display: block; }
+.scan-sweep::before {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 22%;
+  background: linear-gradient(180deg, rgba(255, 212, 59, 0), rgba(255, 212, 59, .34) 70%, rgba(255, 236, 160, .9) 96%, rgba(255, 212, 59, 0));
+  animation: scan-sweep 1.5s var(--ease-in-out) infinite alternate;
+}
+@keyframes scan-sweep { from { top: -22%; } to { top: 100%; } }
+.scan[data-step="found"] .scan-stage { height: 128px; min-height: 0; background: #e8dec9; }
+
+.scan-progress { height: 8px; margin: 14px 0 0; overflow: hidden; border: 2px solid #1f1a16; border-radius: 999px; background: #fffdf8; }
+.scan-progress[hidden] { display: none; }
+.scan-progress-bar { height: 100%; background: var(--sticker); transform: scaleX(.03); transform-origin: 0 50%; transition: transform .3s var(--ease-out); }
+.scan-status { margin: 12px 0 0; color: #3a2f26; font-size: 14px; font-weight: 650; line-height: 1.4; }
+.scan-status[hidden] { display: none; }
+
+.scan-actions { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 14px; }
+.scan-actions[hidden] { display: none; }
+.scan-shoot, .scan-again, .is-photo-first .scan-photo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 2px solid #1f1a16;
+  border-radius: 12px;
+  background: #1f1a16;
+  color: #fbf7ef;
+  font: 800 16px/1 var(--font);
+  cursor: pointer;
+  transition: background-color var(--t-fast) ease, transform var(--t-fast) var(--ease-out);
+}
+.scan-shoot[hidden] { display: none; }
+.scan-shoot svg, .scan-again svg { flex: none; width: 22px; height: 22px; }
+@media (hover: hover) { .scan-shoot:hover, .is-photo-first .scan-photo:hover { background: #3a2f26; } }
+.scan-shoot:active, .scan-again:active, .is-photo-first .scan-photo:active { transform: scale(.98); }
+.scan-shoot:focus-visible, .scan-again:focus-visible, .scan-photo:focus-within { outline: none; box-shadow: 0 0 0 3px var(--sticker), 0 0 0 5px #1f1a16; }
+.scan-photo { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; border-radius: 8px; color: #1f1a16; font: 750 14px/1.2 var(--font); text-decoration: underline 2px #d3c4aa; text-underline-offset: 4px; cursor: pointer; }
+@media (hover: hover) { .scan-photo:hover { text-decoration-color: #1f1a16; } }
+.is-photo-first .scan-photo { text-decoration: none; }
+.scan-file { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; opacity: 0; pointer-events: none; }
+
+/* What was read, as two fields to fix, and the printings that fit. */
+.scan-found { margin-top: 14px; }
+.scan-found[hidden] { display: none; }
+.scan-fields { display: grid; grid-template-columns: minmax(0, 1fr) 9.5em; gap: 10px; }
+.scan-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.scan-field-label { color: #66584b; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.scan-field input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 2px solid #1f1a16;
+  border-radius: 8px;
+  background: #fffdf8;
+  color: #1f1a16;
+  font: 700 16px/1 var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.scan-field input:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--sticker); }
+.scan-field input::placeholder { color: #a8998a; font-weight: 600; }
+.scan-note { min-height: 1.4em; margin: 12px 0 10px; color: #3a2f26; font-size: 14px; font-weight: 650; line-height: 1.4; }
+.scan-matches { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.scan-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px 8px 8px;
+  border: 2px solid #1f1a16;
+  border-radius: 10px;
+  background: #fffdf8;
+  color: #1f1a16;
+  font-family: var(--font);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t-fast) ease, transform var(--t-fast) var(--ease-out);
+}
+@media (hover: hover) { .scan-card:hover { background: #f3ead8; } }
+.scan-card:active { transform: scale(.985); }
+.scan-card:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--sticker); }
+.scan-card-art { width: 56px; height: 78px; overflow: hidden; border-radius: 4.6% / 3.3%; background: #272220; }
+.scan-card-art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.scan-card-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.scan-card-name { font-size: 15px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.scan-card-set { color: #66584b; font-size: 13px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.scan-card-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.scan-card-tags span { padding: 3px 7px; border-radius: 999px; background: #e8dec9; color: #3a2f26; font-size: 11.5px; font-weight: 750; line-height: 1.1; }
+.scan-card-add { min-width: 4.2em; padding: 8px 12px; border-radius: 999px; background: #1f1a16; color: #fbf7ef; font-size: 13px; font-weight: 800; line-height: 1; text-align: center; white-space: nowrap; }
+.scan-card.is-owned .scan-card-add { background: var(--sticker); color: #1f1a16; }
+.scan-card.is-added .scan-card-add { animation: scan-added .42s var(--ease-spring); }
+@keyframes scan-added { 40% { transform: scale(1.18); } }
+.scan-more { margin-top: 16px; }
+.scan-again { background: #fffdf8; color: #1f1a16; }
+@media (hover: hover) { .scan-again:hover { background: #e8dec9; } }
+@media (max-width: 360px) {
+  .scan-fields { grid-template-columns: 1fr; }
+  .scan-card { grid-template-columns: 48px minmax(0, 1fr); }
+  .scan-card-art { width: 48px; height: 67px; }
+  .scan-card-add { grid-column: 2; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-backdrop, .scan-panel, .scan-progress-bar, .scan-card, .mine-scan, .cover-scan { transition: none; }
+  .scan-sweep::before { top: 39%; animation: none; }
+  .scan-card.is-added .scan-card-add { animation: none; }
+}
