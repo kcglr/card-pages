@@ -1,0 +1,71 @@
+# Daily TCGplayer prices for Pullfolio.
+# One TCGCSV archive a day (search/build_prices.py, through the source adapter
+# in search/price_sources.py) becomes prices/<key>.json
+# for every Pokémon in the live site's data/, pushed to the site (main).
+# Nothing else in the site is touched.
+# Runs from kcglr/card-pages's main with the source from the branch "source"
+# (see catalog.yml); no secret, it pushes with the run's own token.
+name: Daily prices
+
+on:
+  schedule:
+    - cron: "30 21 * * *"   # after TCGCSV's daily update (about 20:00 UTC)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build only, don't push"
+        type: boolean
+        default: false
+
+# Shares the weekly refresh's group, so the two never push at once.
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@v4
+        with:
+          ref: source
+
+      - name: Check out the live site
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # A re-run on the same day reuses the saved archive instead of downloading it again.
+      - name: Restore saved daily prices
+        uses: actions/cache@v4
+        with:
+          path: cache/tcgcsv-prices
+          key: tcgcsv-prices-${{ github.run_id }}
+          restore-keys: tcgcsv-prices-
+
+      - name: Build prices
+        run: |
+          command -v 7z >/dev/null || sudo apt-get install -y -qq p7zip-full
+          python search/build_prices.py --data site/data --out site/prices
+
+      - name: Commit and push
+        if: ${{ !inputs.dry_run }}
+        working-directory: site
+        run: |
+          git add prices
+          if git diff --cached --quiet; then echo "No price changes"; exit 0; fi
+          git diff --cached --stat | tail -n 1
+          git -c user.name="Pullfolio prices" -c user.email="kcglr@users.noreply.github.com" \
+            commit -qm "Daily prices"
+          git pull -q --rebase origin main
+          git push origin HEAD:main

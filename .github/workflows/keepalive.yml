@@ -1,0 +1,50 @@
+# Keeps the free Supabase project awake (supabase/README.md, "Staying awake").
+# A free project pauses after a week without use, and then My binder can't
+# save to accounts until someone restores it in the dashboard. One tiny
+# request a day keeps it in use, even in a week nobody opens the site.
+# It runs from kcglr/card-pages's main (its master is in the source; see
+# catalog.yml).
+#
+# It calls ping() (supabase/schema.sql, part 5b), which touches no table,
+# with only the project's public (publishable) key. That key is in the page
+# anyway (search/account.js) and can't reach any binder. No secret is needed,
+# and none may be added here: the secret key skips every row rule.
+name: Keep accounts awake
+
+on:
+  schedule:
+    - cron: "17 6 * * *"   # once a day, at a quiet minute
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping Supabase
+        env:
+          # The same two as PROJECT in search/account.js (tests/test_keepalive.py checks).
+          SUPABASE_URL: https://jdorbiqrfeuoeaekowkw.supabase.co
+          SUPABASE_KEY: sb_publishable_IPFw2Z0p5lKxbxjncdiPeQ_uoI4gLSG
+        # 200 "pong": awake. 404: the database answered but has no ping() yet
+        # (schema.sql not run since ping() was added), which is only a
+        # warning; the request still reached the project. Anything else three
+        # times over (paused, down, no network) fails the run, so GitHub
+        # emails the owner.
+        run: |
+          for try in 1 2 3; do
+            status=$(curl -sS --max-time 30 -o answer.txt -w "%{http_code}" -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
+              -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}' || echo 000)
+            answer=$(head -c 300 answer.txt 2>/dev/null || true)
+            if [ "$status" = 200 ] && [ "$answer" = '"pong"' ]; then echo "Supabase answered: pong"; exit 0; fi
+            if [ "$status" = 404 ]; then
+              echo "::warning::Supabase is up, but ping() isn't in the database yet: run supabase/schema.sql in the SQL Editor. ($answer)"
+              exit 0
+            fi
+            echo "Try $try: HTTP $status $answer"
+            sleep 20
+          done
+          echo "::error::Supabase didn't answer ping(). Is the project paused?"
+          exit 1
