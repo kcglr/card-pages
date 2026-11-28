@@ -328,6 +328,9 @@
   // "Find its printing" (plan §5, step 5): { uid, name } while the next tap in
   // a Pokémon's binder picks the card an unmatched copy becomes.
   var relinking = null;
+  // "Scan a card" (scan.js): the camera on My binder's header and the cover's label.
+  var SCAN_ICON = '<svg class="scan-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M3.5 8h3.4l1.7-2.5h6.8L17.1 8h3.4v11h-17z"/><circle cx="12" cy="13.2" r="3.4"/></svg>';
   var COLLECT_ICON = '<svg class="collect-tick" viewBox="0 0 7 6" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" ' +
     'd="M6 0h1v1H6zM5 1h2v1H5zM0 2h1v1H0zM4 2h2v1H4zM0 3h2v1H0zM3 3h2v1H3zM1 4h3v1H1zM2 5h1v1H2z"/></svg>';
 
@@ -529,7 +532,8 @@
           '<p class="result-dex" id="result-dex"></p>' + title +
           '<p class="subtitle" id="result-sub"></p>' + (mine ? "" : '<div class="own-progress" id="own-progress" hidden></div>') +
           '<p class="status result-status" id="result-status"></p></div>' +
-        (mine || relinking ? "" : said("p", "result.hint", 'class="result-hint"')) +
+        (mine ? '<button type="button" class="mine-scan" data-open-scan>' + SCAN_ICON + said("span", "scan.open") + "</button>" :
+          relinking ? "" : said("p", "result.hint", 'class="result-hint"')) +
       "</header>" +
       (relinking && !mine ? relinkStripHtml() : "") +
       (mine && cards.length ? '<section class="mine-summary" id="mine-summary"' + saidAttr("aria-label", "sum.value") + "></section>" : "") +
@@ -3586,6 +3590,20 @@
     i18n.onChange(relabel);
     Mine.init({ fxRate: function () { return fxRate; }, speciesName: speciesName, filterTo: filterMineTo, relink: startRelink });
     Store.ready.then(updateMineCount);
+    // "Scan a card" adds a copy the way a tap in collect mode does.
+    if (window.PullfolioScan) window.PullfolioScan.attach({
+      species: function () { return speciesIndex; },
+      load: fetchSpeciesFile,
+      add: function (card, key, file) {
+        var added = Store.add(Core.quickCopy(card, key, Core.pidCounts(file && file.cards)));
+        if (added) Mine.toast(t("undo.added", { name: tapName(card) }), function () { Store.remove(added.uid); });
+        return added;
+      },
+      owned: function (card) { return Store.model().qtyFor(card); },
+      setName: cardSetName,
+      variant: cardVariant,
+      onChange: Store.onChange
+    });
     document.addEventListener("click", function (ev) {
       var link = ev.target.closest && ev.target.closest("[data-open-mine]");
       if (!link || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
