@@ -20,7 +20,7 @@ function jwt(claims, signature) {
 const ANON = jwt({ iss: 'supabase', ref: 'abcdefghijklmnop', role: 'anon' });
 const SERVICE = jwt({ iss: 'supabase', ref: 'abcdefghijklmnop', role: 'service_role' });
 function tokenFor(uid, extra) {
-  return jwt(Object.assign({ sub: uid, role: 'authenticated', exp: 2000000000, user_metadata: { full_name: 'Kadir Çağlar 🎴' } }, extra));
+  return jwt(Object.assign({ sub: uid, role: 'authenticated', exp: 2000000000, user_metadata: { full_name: 'Ada Çınar 🎴' } }, extra));
 }
 function claimsOf(token) {
   const part = String(token).split('.')[1] || '';

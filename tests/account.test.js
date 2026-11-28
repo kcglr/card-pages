@@ -35,9 +35,9 @@ function fakeAuth() {
     const refresh = 'r' + a.n + 'abcdefgh';
     a.refresh[refresh] = true;
     return {
-      access_token: jwt({ sub: UID, role: 'authenticated', exp, email: 'kadir@example.com', n: a.n }),
+      access_token: jwt({ sub: UID, role: 'authenticated', exp, email: 'ada@example.com', n: a.n }),
       token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: refresh,
-      user: { id: UID, email: 'kadir@example.com', user_metadata: { full_name: 'Kadir Çağlar' } }
+      user: { id: UID, email: 'ada@example.com', user_metadata: { full_name: 'Ada Çınar' } }
     };
   };
   function answer(status, body) {
@@ -141,7 +141,7 @@ test('coming back from Google: the code is traded for a session, and the address
   assert.equal(page.acc.signedIn(), false);
   assert.equal(await page.acc.finish(), 'in');
   assert.deepEqual(page.events, ['in']);
-  assert.deepEqual(page.acc.user(), { id: UID, email: 'kadir@example.com', name: 'Kadir Çağlar' });
+  assert.deepEqual(page.acc.user(), { id: UID, email: 'ada@example.com', name: 'Ada Çınar' });
   assert.equal(page.hist.url, '/card-pages/?lang=tr#134-vaporeon');
   assert.equal(tab.m.has('pullfolio.account.pending'), false, 'used once');
   const kept = JSON.parse(store.m.get('pullfolio.account'));
@@ -341,7 +341,7 @@ test('the versions a device last synced are kept per account, a few accounts at 
 test('only a real signed-in session is taken from storage', () => {
   const auth = fakeAuth();
   const s = Acc.cleanSession(auth.issue(), T0 / 1000);
-  assert.equal(s.user.name, 'Kadir Çağlar');
+  assert.equal(s.user.name, 'Ada Çınar');
   for (const bad of [null, 'x', {}, Object.assign({}, auth.issue(), { refresh_token: '' }),
     Object.assign({}, auth.issue(), { access_token: jwt({ sub: UID, role: 'anon' }) }),
     Object.assign({}, auth.issue(), { access_token: 'not.a-jwt' })]) {
@@ -356,7 +356,7 @@ test('the Google picture is kept only from Google\'s picture host', () => {
   const auth = fakeAuth();
   const withMeta = (meta) => {
     const raw = auth.issue();
-    raw.user = Object.assign({}, raw.user, { user_metadata: Object.assign({ full_name: 'Kadir Çağlar' }, meta) });
+    raw.user = Object.assign({}, raw.user, { user_metadata: Object.assign({ full_name: 'Ada Çınar' }, meta) });
     return Acc.cleanSession(raw, T0 / 1000).user;
   };
   const good = 'https://lh3.googleusercontent.com/a/ACg8ocJ-x_Yz1=s96-c';
