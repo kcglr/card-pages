@@ -1,4 +1,4 @@
-{"v":1,"day":"2026-12-08","p":{
+{"v":1,"day":"2026-12-09","p":{
 "83709":{"Normal":[242,null],"Reverse Holofoil":[1789,null]},
 "83710":{"Normal":[33,null],"Reverse Holofoil":[1160,null]},
 "83711":{"Normal":[45,44],"Reverse Holofoil":[699,null]},
@@ -9,19 +9,19 @@
 "83716":{"Normal":[309,null],"Reverse Holofoil":[962,null]},
 "83717":{"Normal":[79,null],"Reverse Holofoil":[468,null]},
 "83718":{"Normal":[21,null],"Reverse Holofoil":[74,null]},
-"89821":{"Normal":[151,null],"Reverse Holofoil":[765,542]},
+"89821":{"Normal":[151,null],"Reverse Holofoil":[765,538]},
 "89822":{"Normal":[45,45],"Reverse Holofoil":[1386,2546]},
 "89823":{"Normal":[73,73],"Reverse Holofoil":[1968,9547]},
 "97056":{"Normal":[72,null],"Reverse Holofoil":[354,null]},
 "101452":{"Normal":[8,5],"Reverse Holofoil":[28,null]},
 "101453":{"Normal":[27,null],"Reverse Holofoil":[65,null]},
-"170900":{"Normal":[22,18],"Reverse Holofoil":[35,null]},
+"170900":{"Normal":[21,18],"Reverse Holofoil":[35,null]},
 "208411":{"Normal":[8,5],"Reverse Holofoil":[28,null]},
 "208412":{"Normal":[9,5],"Reverse Holofoil":[23,17]},
 "234223":{"Normal":[8,1],"Reverse Holofoil":[16,null]},
 "253356":{"Normal":[7,1],"Reverse Holofoil":[13,8]},
 "263774":{"Normal":[9,1],"Reverse Holofoil":[20,null]},
-"451747":{"Normal":[16,9],"Reverse Holofoil":[36,null]},
+"451747":{"Normal":[16,9],"Reverse Holofoil":[37,null]},
 "477448":{"Normal":[261,null]},
 "478197":{"Normal":[10,2],"Reverse Holofoil":[33,32]},
 "479747":{"Normal":[145,null]},
@@ -31,7 +31,7 @@
 "479858":{"Normal":[199,null]},
 "479996":{"Normal":[168,null]},
 "479998":{"Normal":[189,null]},
-"509876":{"Normal":[11,1],"Reverse Holofoil":[18,null]},
+"509876":{"Normal":[13,1],"Reverse Holofoil":[20,null]},
 "567003":{"Normal":[12,null]},
 "569075":{"Normal":[20,null]},
 "569449":{"Normal":[12,null]},
@@ -45,7 +45,7 @@
 "612804":{"Unlimited":[200,null]},
 "613538":{"1st Edition":[50,null],"Unlimited":[275,null]},
 "619274":{"Normal":[75,null]},
-"632893":{"Normal":[12,5],"Reverse Holofoil":[22,5]},
+"632893":{"Normal":[12,5],"Reverse Holofoil":[21,9]},
 "683697":{"Normal":[7,null]},
-"693452":{"Normal":[11,2],"Reverse Holofoil":[20,5]}
+"693452":{"Normal":[9,2],"Reverse Holofoil":[18,9]}
 }}
