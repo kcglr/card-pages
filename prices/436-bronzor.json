@@ -1,6 +1,6 @@
-{"v":1,"day":"2026-12-10","p":{
+{"v":1,"day":"2026-12-11","p":{
 "84001":{"Normal":[21,17],"Reverse Holofoil":[86,null]},
-"84002":{"Normal":[30,20],"Reverse Holofoil":[150,null]},
+"84002":{"Normal":[30,23],"Reverse Holofoil":[150,null]},
 "84003":{"Normal":[30,null],"Reverse Holofoil":[196,null]},
 "84004":{"Normal":[43,null],"Reverse Holofoil":[127,null]},
 "84005":{"Normal":[27,10],"Reverse Holofoil":[355,null]},
@@ -8,17 +8,17 @@
 "84007":{"Normal":[20,null],"Reverse Holofoil":[79,null]},
 "94628":{"Normal":[20,13],"Reverse Holofoil":[35,null]},
 "107214":{"Normal":[15,4],"Reverse Holofoil":[48,23]},
-"117835":{"Normal":[11,4],"Reverse Holofoil":[40,15]},
+"117835":{"Normal":[11,4],"Reverse Holofoil":[39,15]},
 "153085":{"Normal":[800,null]},
 "157703":{"Normal":[10,null],"Reverse Holofoil":[26,null]},
 "183882":{"Normal":[23,9],"Reverse Holofoil":[67,null]},
-"213225":{"Normal":[9,null],"Reverse Holofoil":[23,null]},
-"234188":{"Normal":[10,1],"Reverse Holofoil":[22,12]},
+"213225":{"Normal":[9,null],"Reverse Holofoil":[22,null]},
+"234188":{"Normal":[11,1],"Reverse Holofoil":[21,12]},
 "272332":{"Normal":[9,null],"Reverse Holofoil":[22,null]},
-"284041":{"Normal":[12,null],"Reverse Holofoil":[39,null]},
-"509928":{"Normal":[19,null],"Reverse Holofoil":[29,null]},
-"542812":{"Normal":[18,5],"Reverse Holofoil":[24,20]},
-"542891":{"Holofoil":[770,888]},
+"284041":{"Normal":[14,null],"Reverse Holofoil":[40,null]},
+"509928":{"Normal":[19,5],"Reverse Holofoil":[28,19]},
+"542812":{"Normal":[16,5],"Reverse Holofoil":[24,20]},
+"542891":{"Holofoil":[777,888]},
 "567807":{"Normal":[27,null]},
 "568362":{"Normal":[10,null]},
 "568408":{"Holofoil":[226,null]},
@@ -43,7 +43,7 @@
 "610583":{"Holofoil":[28,24]},
 "610684":{"Holofoil":[112,null]},
 "655838":{"Normal":[10,null]},
-"662138":{"Normal":[9,3],"Reverse Holofoil":[21,9]},
+"662138":{"Normal":[11,3],"Reverse Holofoil":[20,9]},
 "695093":{"Normal":[16,null]},
-"704820":{"Normal":[10,4],"Reverse Holofoil":[18,10]}
+"704820":{"Normal":[9,4],"Reverse Holofoil":[18,10]}
 }}
