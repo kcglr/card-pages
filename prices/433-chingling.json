@@ -1,5 +1,5 @@
-{"v":1,"day":"2026-12-13","p":{
-"84313":{"Normal":[584,649],"Reverse Holofoil":[1659,null]},
+{"v":1,"day":"2026-12-14","p":{
+"84313":{"Normal":[580,null],"Reverse Holofoil":[1659,null]},
 "84314":{"Normal":[380,null],"Reverse Holofoil":[598,null]},
 "84315":{"Normal":[249,null],"Reverse Holofoil":[1161,null]},
 "153089":{"Normal":[4076,null]},
@@ -7,5 +7,5 @@
 "607375":{"1st Edition":[195,null]},
 "607925":{"Normal":[100,null]},
 "628682":{"Normal":[13,null]},
-"632895":{"Normal":[14,5],"Reverse Holofoil":[22,10]}
+"632895":{"Normal":[12,5],"Reverse Holofoil":[22,9]}
 }}
