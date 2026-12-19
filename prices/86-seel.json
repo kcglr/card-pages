@@ -1,5 +1,5 @@
-{"v":1,"day":"2026-12-17","p":{
-"42384":{"Normal":[137,null]},
+{"v":1,"day":"2026-12-18","p":{
+"42384":{"Normal":[140,null]},
 "42524":{"Normal":[83,40]},
 "87543":{"1st Edition":[518,null],"Unlimited":[105,null]},
 "87544":{"1st Edition":[281,null],"Unlimited":[108,173]},
@@ -10,14 +10,14 @@
 "89052":{"Normal":[62,null],"Reverse Holofoil":[3030,null]},
 "89053":{"Normal":[31,null],"Reverse Holofoil":[156,null]},
 "89054":{"Normal":[81,null],"Reverse Holofoil":[407,null]},
-"89055":{"Normal":[101,null],"Reverse Holofoil":[1887,null]},
+"89055":{"Normal":[103,null],"Reverse Holofoil":[1887,null]},
 "107038":{"1st Edition":[2429,1495],"Unlimited":[673,958]},
-"117777":{"Normal":[16,null],"Reverse Holofoil":[55,58]},
+"117777":{"Normal":[17,null],"Reverse Holofoil":[55,63]},
 "124041":{"Normal":[15,9],"Reverse Holofoil":[55,null]},
 "189143":{"Normal":[24,null],"Reverse Holofoil":[33,null]},
-"283906":{"Normal":[12,null],"Reverse Holofoil":[34,null]},
-"478128":{"Normal":[14,1],"Reverse Holofoil":[33,30]},
-"516655":{"Normal":[22,5],"Reverse Holofoil":[30,22]},
+"283906":{"Normal":[13,null],"Reverse Holofoil":[34,null]},
+"478128":{"Normal":[14,1],"Reverse Holofoil":[33,28]},
+"516655":{"Normal":[21,5],"Reverse Holofoil":[28,22]},
 "566431":{"Normal":[9,null]},
 "566630":{"Holofoil":[51,null]},
 "566783":{"Holofoil":[1404,null]},
@@ -25,7 +25,7 @@
 "573622":{"Normal":[37,null]},
 "575478":{"Normal":[319,null]},
 "575660":{"Normal":[221,null]},
-"576827":{"Normal":[154,null]},
+"576827":{"Normal":[149,null]},
 "597468":{"Normal":[300,null]},
 "602897":{"1st Edition":[160,null]},
 "605795":{"1st Edition":[200,null]},
@@ -35,7 +35,7 @@
 "612444":{"1st Edition":[143,null],"Unlimited":[200,null]},
 "617488":{"Normal":[2327,null]},
 "655800":{"Normal":[15,null]},
-"662226":{"Normal":[15,4],"Reverse Holofoil":[21,7]},
+"662226":{"Normal":[13,4],"Reverse Holofoil":[22,7]},
 "674337":{"Normal":[14,null]},
-"684372":{"Normal":[9,4],"Reverse Holofoil":[24,10]}
+"684372":{"Normal":[9,4],"Reverse Holofoil":[23,10]}
 }}
