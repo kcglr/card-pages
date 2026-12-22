@@ -1,4 +1,4 @@
-{"v":1,"day":"2026-12-20","p":{
+{"v":1,"day":"2026-12-21","p":{
 "84594":{"1st Edition Holofoil":[31630,null],"Unlimited Holofoil":[16839,null]},
 "85412":{"1st Edition Holofoil":[20670,null],"Unlimited Holofoil":[13785,10674]},
 "85413":{"1st Edition Holofoil":[50394,null],"Unlimited Holofoil":[12822,99897]},
@@ -13,13 +13,13 @@
 "85422":{"Normal":[1111,null],"Reverse Holofoil":[5478,null]},
 "85423":{"Holofoil":[8626,null],"Reverse Holofoil":[29204,59893]},
 "85424":{"Holofoil":[16000,null]},
-"94150":{"Holofoil":[510,null],"Reverse Holofoil":[521,2825]},
+"94150":{"Holofoil":[510,null],"Reverse Holofoil":[524,2825]},
 "146673":{"Normal":[48,24],"Reverse Holofoil":[145,35]},
-"175386":{"Holofoil":[283,449],"Reverse Holofoil":[982,null]},
+"175386":{"Holofoil":[282,449],"Reverse Holofoil":[977,null]},
 "210845":{"Reverse Holofoil":[9999,null]},
-"253188":{"Holofoil":[30,28],"Reverse Holofoil":[40,null]},
-"542785":{"Holofoil":[24,21],"Reverse Holofoil":[37,37]},
-"543950":{"Holofoil":[907,1330]},
+"253188":{"Holofoil":[30,29],"Reverse Holofoil":[40,null]},
+"542785":{"Holofoil":[24,23],"Reverse Holofoil":[37,37]},
+"543950":{"Holofoil":[938,1520]},
 "548310":{"Holofoil":[6906,null]},
 "568349":{"Holofoil":[42,null]},
 "569523":{"Holofoil":[106,null]},
@@ -33,7 +33,7 @@
 "602377":{"Holofoil":[267,null]},
 "603562":{"1st Edition Holofoil":[989,null]},
 "604526":{"Holofoil":[706,null]},
-"605809":{"Unlimited Holofoil":[1000,null]},
+"605809":{"1st Edition Holofoil":[2750,null],"Unlimited Holofoil":[1000,null]},
 "607838":{"Holofoil":[2864,null]},
 "608026":{"1st Edition":[400,null]},
 "608027":{"1st Edition Holofoil":[1999,null]},
@@ -47,8 +47,8 @@
 "669909":{"Normal":[2498,null]},
 "669910":{"Holofoil":[3650,null]},
 "670140":{"Holofoil":[13754,null]},
-"675855":{"Holofoil":[82,null]},
-"676086":{"Holofoil":[6492,null]},
-"692117":{"Holofoil":[111,null]},
-"692118":{"Holofoil":[62,null]}
+"675855":{"Holofoil":[78,null]},
+"676086":{"Holofoil":[6520,null]},
+"692117":{"Holofoil":[112,null]},
+"692118":{"Holofoil":[60,null]}
 }}
