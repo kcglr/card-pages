@@ -1,4 +1,4 @@
-{"v":1,"day":"2026-12-21","p":{
+{"v":1,"day":"2026-12-22","p":{
 "131032":{"Normal":[16,null],"Reverse Holofoil":[33,null]},
 "139101":{"Holofoil":[113,99]},
 "195215":{"Normal":[27,null],"Reverse Holofoil":[69,null]},
@@ -12,5 +12,5 @@
 "669578":{"Normal":[100,null]},
 "675987":{"Normal":[13,1]},
 "676988":{"Reverse Holofoil":[19,14]},
-"677128":{"Reverse Holofoil":[20,null]}
+"677128":{"Reverse Holofoil":[19,null]}
 }}

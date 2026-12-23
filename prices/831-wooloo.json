@@ -1,12 +1,12 @@
-{"v":1,"day":"2026-12-21","p":{
-"206427":{"Holofoil":[211,149]},
-"208473":{"Normal":[23,9],"Reverse Holofoil":[35,28]},
+{"v":1,"day":"2026-12-22","p":{
+"206427":{"Holofoil":[215,149]},
+"208473":{"Normal":[23,9],"Reverse Holofoil":[35,25]},
 "208475":{"Normal":[26,14],"Reverse Holofoil":[56,22]},
 "232492":{"Holofoil":[374,489]},
-"253322":{"Normal":[18,null],"Reverse Holofoil":[33,null]},
+"253322":{"Normal":[17,null],"Reverse Holofoil":[33,null]},
 "253323":{"Normal":[16,5],"Reverse Holofoil":[33,29]},
-"478159":{"Normal":[18,5],"Reverse Holofoil":[34,31]},
-"567358":{"Normal":[20,5],"Reverse Holofoil":[23,12]},
+"478159":{"Normal":[17,5],"Reverse Holofoil":[34,31]},
+"567358":{"Normal":[21,5],"Reverse Holofoil":[23,12]},
 "567941":{"Normal":[14,null]},
 "568508":{"Normal":[32,null]},
 "569377":{"Normal":[30,null]},
@@ -16,12 +16,12 @@
 "594098":{"Holofoil":[350,null]},
 "594990":{"Normal":[375,null]},
 "614936":{"Normal":[14,null]},
-"614988":{"Holofoil":[123,null]},
-"623562":{"Normal":[17,5],"Reverse Holofoil":[22,9]},
-"623597":{"Holofoil":[353,713]},
-"628292":{"Holofoil":[38,null]},
+"614988":{"Holofoil":[125,null]},
+"623562":{"Normal":[15,5],"Reverse Holofoil":[22,9]},
+"623597":{"Holofoil":[378,713]},
+"628292":{"Holofoil":[35,null]},
 "665812":{"Normal":[14,null]},
 "666036":{"Holofoil":[62,null]},
 "666202":{"Holofoil":[58,null]},
-"730432":{"Normal":[81,null]}
+"730432":{"Normal":[79,null]}
 }}
