@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-21T08:12:51+0000",
+ "updated": "2026-12-28T09:07:56+0000",
  "species": [
   {
    "key": "1-bulbasaur",
@@ -119,7 +119,7 @@
    "slug": "beedrill",
    "number": 15,
    "cards": 72,
-   "variants": 120
+   "variants": 121
   },
   {
    "key": "16-pidgey",
@@ -503,7 +503,7 @@
    "slug": "abra",
    "number": 63,
    "cards": 39,
-   "variants": 72
+   "variants": 73
   },
   {
    "key": "64-kadabra",
@@ -511,7 +511,7 @@
    "slug": "kadabra",
    "number": 64,
    "cards": 31,
-   "variants": 58
+   "variants": 59
   },
   {
    "key": "65-alakazam",
@@ -519,7 +519,7 @@
    "slug": "alakazam",
    "number": 65,
    "cards": 78,
-   "variants": 118
+   "variants": 120
   },
   {
    "key": "66-machop",
@@ -1150,24 +1150,24 @@
    "name": "Articuno",
    "slug": "articuno",
    "number": 144,
-   "cards": 138,
-   "variants": 204
+   "cards": 139,
+   "variants": 205
   },
   {
    "key": "145-zapdos",
    "name": "Zapdos",
    "slug": "zapdos",
    "number": 145,
-   "cards": 149,
-   "variants": 221
+   "cards": 150,
+   "variants": 223
   },
   {
    "key": "146-moltres",
    "name": "Moltres",
    "slug": "moltres",
    "number": 146,
-   "cards": 131,
-   "variants": 195
+   "cards": 132,
+   "variants": 196
   },
   {
    "key": "147-dratini",
@@ -1215,7 +1215,7 @@
    "slug": "chikorita",
    "number": 152,
    "cards": 47,
-   "variants": 82
+   "variants": 83
   },
   {
    "key": "153-bayleef",
@@ -1223,7 +1223,7 @@
    "slug": "bayleef",
    "number": 153,
    "cards": 26,
-   "variants": 49
+   "variants": 50
   },
   {
    "key": "154-meganium",
@@ -1231,7 +1231,7 @@
    "slug": "meganium",
    "number": 154,
    "cards": 40,
-   "variants": 75
+   "variants": 76
   },
   {
    "key": "155-cyndaquil",
@@ -1279,7 +1279,7 @@
    "slug": "feraligatr",
    "number": 160,
    "cards": 56,
-   "variants": 101
+   "variants": 102
   },
   {
    "key": "161-sentret",
@@ -1351,7 +1351,7 @@
    "slug": "crobat",
    "number": 169,
    "cards": 109,
-   "variants": 177
+   "variants": 178
   },
   {
    "key": "170-chinchou",
@@ -1615,7 +1615,7 @@
    "slug": "wobbuffet",
    "number": 202,
    "cards": 71,
-   "variants": 111
+   "variants": 112
   },
   {
    "key": "203-girafarig",
@@ -2399,7 +2399,7 @@
    "slug": "skitty",
    "number": 300,
    "cards": 47,
-   "variants": 102
+   "variants": 103
   },
   {
    "key": "301-delcatty",
@@ -2422,8 +2422,8 @@
    "name": "Mawile",
    "slug": "mawile",
    "number": 303,
-   "cards": 101,
-   "variants": 153
+   "cards": 103,
+   "variants": 155
   },
   {
    "key": "304-aron",
@@ -2566,8 +2566,8 @@
    "name": "Wailord",
    "slug": "wailord",
    "number": 321,
-   "cards": 61,
-   "variants": 100
+   "cards": 62,
+   "variants": 103
   },
   {
    "key": "322-numel",
@@ -2583,7 +2583,7 @@
    "slug": "camerupt",
    "number": 323,
    "cards": 58,
-   "variants": 106
+   "variants": 107
   },
   {
    "key": "324-torkoal",
@@ -2687,7 +2687,7 @@
    "slug": "seviper",
    "number": 336,
    "cards": 46,
-   "variants": 78
+   "variants": 79
   },
   {
    "key": "337-lunatone",
@@ -2823,7 +2823,7 @@
    "slug": "shuppet",
    "number": 353,
    "cards": 47,
-   "variants": 98
+   "variants": 99
   },
   {
    "key": "354-banette",
@@ -2831,7 +2831,7 @@
    "slug": "banette",
    "number": 354,
    "cards": 69,
-   "variants": 109
+   "variants": 111
   },
   {
    "key": "355-duskull",
@@ -3087,7 +3087,7 @@
    "slug": "deoxys",
    "number": 386,
    "cards": 114,
-   "variants": 172
+   "variants": 176
   },
   {
    "key": "387-turtwig",
@@ -3415,7 +3415,7 @@
    "slug": "buneary",
    "number": 427,
    "cards": 38,
-   "variants": 64
+   "variants": 65
   },
   {
    "key": "428-lopunny",
@@ -3423,7 +3423,7 @@
    "slug": "lopunny",
    "number": 428,
    "cards": 49,
-   "variants": 73
+   "variants": 74
   },
   {
    "key": "429-mismagius",
@@ -3535,7 +3535,7 @@
    "slug": "spiritomb",
    "number": 442,
    "cards": 73,
-   "variants": 129
+   "variants": 130
   },
   {
    "key": "443-gible",
@@ -3582,8 +3582,8 @@
    "name": "Lucario",
    "slug": "lucario",
    "number": 448,
-   "cards": 194,
-   "variants": 283
+   "cards": 195,
+   "variants": 284
   },
   {
    "key": "449-hippopotas",
@@ -3823,7 +3823,7 @@
    "slug": "froslass",
    "number": 478,
    "cards": 54,
-   "variants": 79
+   "variants": 80
   },
   {
    "key": "479-rotom",
@@ -3927,7 +3927,7 @@
    "slug": "darkrai",
    "number": 491,
    "cards": 131,
-   "variants": 172
+   "variants": 173
   },
   {
    "key": "492-shaymin",
@@ -3999,7 +3999,7 @@
    "slug": "emboar",
    "number": 500,
    "cards": 35,
-   "variants": 68
+   "variants": 69
   },
   {
    "key": "501-oshawott",
@@ -4023,7 +4023,7 @@
    "slug": "samurott",
    "number": 503,
    "cards": 54,
-   "variants": 82
+   "variants": 83
   },
   {
    "key": "504-patrat",
@@ -4855,7 +4855,7 @@
    "slug": "litwick",
    "number": 607,
    "cards": 49,
-   "variants": 88
+   "variants": 89
   },
   {
    "key": "608-lampent",
@@ -4863,7 +4863,7 @@
    "slug": "lampent",
    "number": 608,
    "cards": 43,
-   "variants": 79
+   "variants": 80
   },
   {
    "key": "609-chandelure",
@@ -4871,7 +4871,7 @@
    "slug": "chandelure",
    "number": 609,
    "cards": 78,
-   "variants": 117
+   "variants": 118
   },
   {
    "key": "610-axew",
@@ -5103,7 +5103,7 @@
    "slug": "cobalion",
    "number": 638,
    "cards": 53,
-   "variants": 85
+   "variants": 86
   },
   {
    "key": "639-terrakion",
@@ -5111,7 +5111,7 @@
    "slug": "terrakion",
    "number": 639,
    "cards": 38,
-   "variants": 66
+   "variants": 67
   },
   {
    "key": "640-virizion",
@@ -5239,7 +5239,7 @@
    "slug": "delphox",
    "number": 655,
    "cards": 33,
-   "variants": 56
+   "variants": 57
   },
   {
    "key": "656-froakie",
@@ -5247,7 +5247,7 @@
    "slug": "froakie",
    "number": 656,
    "cards": 52,
-   "variants": 81
+   "variants": 83
   },
   {
    "key": "657-frogadier",
@@ -5255,7 +5255,7 @@
    "slug": "frogadier",
    "number": 657,
    "cards": 39,
-   "variants": 62
+   "variants": 64
   },
   {
    "key": "658-greninja",
@@ -5263,7 +5263,7 @@
    "slug": "greninja",
    "number": 658,
    "cards": 128,
-   "variants": 171
+   "variants": 172
   },
   {
    "key": "659-bunnelby",
@@ -5359,7 +5359,7 @@
    "slug": "floette",
    "number": 670,
    "cards": 35,
-   "variants": 55
+   "variants": 56
   },
   {
    "key": "671-florges",
@@ -5647,7 +5647,7 @@
    "slug": "goodra",
    "number": 706,
    "cards": 37,
-   "variants": 56
+   "variants": 57
   },
   {
    "key": "707-klefki",
@@ -5671,7 +5671,7 @@
    "slug": "trevenant",
    "number": 709,
    "cards": 72,
-   "variants": 106
+   "variants": 107
   },
   {
    "key": "710-pumpkaboo",
@@ -5687,7 +5687,7 @@
    "slug": "gourgeist",
    "number": 711,
    "cards": 21,
-   "variants": 35
+   "variants": 36
   },
   {
    "key": "712-bergmite",
@@ -5727,7 +5727,7 @@
    "slug": "xerneas",
    "number": 716,
    "cards": 71,
-   "variants": 104
+   "variants": 105
   },
   {
    "key": "717-yveltal",
@@ -5735,7 +5735,7 @@
    "slug": "yveltal",
    "number": 717,
    "cards": 87,
-   "variants": 130
+   "variants": 131
   },
   {
    "key": "718-zygarde",
@@ -5751,7 +5751,7 @@
    "slug": "diancie",
    "number": 719,
    "cards": 47,
-   "variants": 63
+   "variants": 64
   },
   {
    "key": "720-hoopa",
@@ -5791,7 +5791,7 @@
    "slug": "decidueye",
    "number": 724,
    "cards": 59,
-   "variants": 83
+   "variants": 84
   },
   {
    "key": "725-litten",
@@ -6247,7 +6247,7 @@
    "slug": "dhelmise",
    "number": 781,
    "cards": 45,
-   "variants": 66
+   "variants": 67
   },
   {
    "key": "782-jangmo-o",
@@ -6407,7 +6407,7 @@
    "slug": "magearna",
    "number": 801,
    "cards": 37,
-   "variants": 55
+   "variants": 56
   },
   {
    "key": "802-marshadow",
@@ -6455,7 +6455,7 @@
    "slug": "zeraora",
    "number": 807,
    "cards": 113,
-   "variants": 149
+   "variants": 150
   },
   {
    "key": "808-meltan",
@@ -6655,7 +6655,7 @@
    "slug": "dubwool",
    "number": 832,
    "cards": 32,
-   "variants": 51
+   "variants": 52
   },
   {
    "key": "833-chewtle",
@@ -6783,7 +6783,7 @@
    "slug": "toxel",
    "number": 848,
    "cards": 46,
-   "variants": 68
+   "variants": 69
   },
   {
    "key": "849-toxtricity",
@@ -7015,7 +7015,7 @@
    "slug": "morpeko",
    "number": 877,
    "cards": 132,
-   "variants": 169
+   "variants": 170
   },
   {
    "key": "878-cufant",
@@ -7863,7 +7863,7 @@
    "slug": "kingambit",
    "number": 983,
    "cards": 20,
-   "variants": 31
+   "variants": 32
   },
   {
    "key": "984-great-tusk",
@@ -8031,7 +8031,7 @@
    "slug": "chi-yu",
    "number": 1004,
    "cards": 29,
-   "variants": 46
+   "variants": 47
   },
   {
    "key": "1005-roaring-moon",
@@ -8063,7 +8063,7 @@
    "slug": "miraidon",
    "number": 1008,
    "cards": 66,
-   "variants": 99
+   "variants": 100
   },
   {
    "key": "1009-walking-wake",
@@ -8095,7 +8095,7 @@
    "slug": "poltchageist",
    "number": 1012,
    "cards": 23,
-   "variants": 36
+   "variants": 37
   },
   {
    "key": "1013-sinistcha",
@@ -8103,7 +8103,7 @@
    "slug": "sinistcha",
    "number": 1013,
    "cards": 21,
-   "variants": 33
+   "variants": 34
   },
   {
    "key": "1014-okidogi",
@@ -8204,8 +8204,8 @@
  ],
  "counts": {
   "species": 1025,
-  "variants": 82720,
-  "withProductId": 63207,
+  "variants": 82788,
+  "withProductId": 63217,
   "withTcgdexPicture": 29879
  }
 }
