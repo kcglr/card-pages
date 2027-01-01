@@ -1,8 +1,8 @@
-{"v":1,"day":"2026-12-30","p":{
+{"v":1,"day":"2026-12-31","p":{
 "45126":{"1st Edition Holofoil":[15323,null],"Unlimited Holofoil":[3234,null]},
 "46474":{"Reverse Holofoil":[11483,null]},
-"84667":{"1st Edition Holofoil":[7109,8000],"Unlimited Holofoil":[3858,3785]},
-"84668":{"1st Edition":[1477,2999],"Unlimited":[930,1180]},
+"84667":{"1st Edition Holofoil":[7178,50334],"Unlimited Holofoil":[3858,3785]},
+"84668":{"1st Edition":[1477,2999],"Unlimited":[934,1180]},
 "85309":{"1st Edition Holofoil":[11044,null],"Unlimited Holofoil":[2695,null]},
 "90376":{"Holofoil":[7800,null],"Reverse Holofoil":[5298,null]},
 "90377":{"Holofoil":[15111,null]},
@@ -14,16 +14,16 @@
 "90383":{"Holofoil":[3958,null],"Reverse Holofoil":[8708,null]},
 "90384":{"Holofoil":[15160,null]},
 "100615":{"Normal":[51,60],"Reverse Holofoil":[243,null]},
-"106993":{"1st Edition":[1721,5968],"Unlimited":[729,null]},
-"138276":{"Holofoil":[87,58],"Reverse Holofoil":[98,133]},
-"189046":{"Holofoil":[103,90],"Reverse Holofoil":[139,231]},
+"106993":{"1st Edition":[1693,9389],"Unlimited":[729,null]},
+"138276":{"Holofoil":[87,59],"Reverse Holofoil":[98,133]},
+"189046":{"Holofoil":[103,97],"Reverse Holofoil":[139,230]},
 "201139":{"Holofoil":[2080,2525]},
 "201331":{"Holofoil":[14336,18480]},
 "201610":{"Holofoil":[6483,7025]},
 "283865":{"Holofoil":[29,null],"Reverse Holofoil":[32,null]},
 "480517":{"Normal":[632,null]},
-"516159":{"Holofoil":[31,19],"Reverse Holofoil":[68,64]},
-"534462":{"Holofoil":[772,1025]},
+"516159":{"Holofoil":[32,20],"Reverse Holofoil":[63,49]},
+"534462":{"Holofoil":[781,885]},
 "566390":{"Holofoil":[21,null]},
 "566591":{"Holofoil":[85,null]},
 "566744":{"Holofoil":[1455,null]},
@@ -49,7 +49,7 @@
 "612540":{"1st Edition Holofoil":[5839,null]},
 "614780":{"Normal":[1653,null]},
 "655782":{"Normal":[14,null]},
-"662238":{"Holofoil":[18,5],"Reverse Holofoil":[21,10]},
+"662238":{"Holofoil":[20,5],"Reverse Holofoil":[21,10]},
 "669722":{"Normal":[294,null]},
-"675815":{"Holofoil":[97,null]}
+"675815":{"Holofoil":[89,null]}
 }}
